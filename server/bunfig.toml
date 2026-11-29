@@ -1,0 +1,6 @@
+# `bun test` run from server/ always preloads tests/setup.ts: the `_test`
+# database guard, migrations, and the mail recorder that replaces
+# mail/mailer.ts. Without it a test file talks to the real mailer (an SMTP
+# sink, or SES with NODE_ENV=production) and sentMail() sees nothing.
+[test]
+preload = ["./tests/setup.ts"]

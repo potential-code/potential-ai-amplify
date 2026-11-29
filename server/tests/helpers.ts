@@ -205,7 +205,11 @@ export async function createCourse(opts: {
 
 /** Emails "sent" during the tests (captured by setup.ts). */
 export function sentMail(): { to: string; subject: string; template: string; context: Record<string, unknown> }[] {
-  return (globalThis as { __sentMail?: any[] }).__sentMail ?? [];
+  const sent = (globalThis as { __sentMail?: any[] }).__sentMail;
+  // Without the recorder the real mailer ran and nothing was captured: say so
+  // instead of letting a test wait on an empty list.
+  if (!sent) throw new Error("tests/setup.ts was not preloaded, so emails went to the real mailer (see server/bunfig.toml)");
+  return sent;
 }
 
 /** Enrols a user directly (as the enrol endpoint would). */

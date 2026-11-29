@@ -1,5 +1,6 @@
 /**
- * Preloaded before every integration test file (`bun test --preload`).
+ * Preloaded before every server test file by server/bunfig.toml ([test] preload),
+ * so `bun test ./tests/x.test.ts` from server/ gets it too, not only `bun run test`.
  *
  * The suite runs the real Express app against a real Postgres. It refuses to
  * run against anything but a database whose name ends in `_test`, so it can
@@ -9,6 +10,10 @@
  *
  *   createdb amplify_test
  *   TEST_DATABASE_URL=postgres://localhost:5432/amplify_test bun run test
+ *
+ * The database is TEST_DATABASE_URL; else DATABASE_URL when it already names a
+ * `_test` database (a worktree's own, e.g. from `--env-file=../.env`); else
+ * amplify_test.
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -17,7 +22,10 @@ import path from "node:path";
 import { mock } from "bun:test";
 
 process.env["NODE_ENV"] = "test";
-process.env["DATABASE_URL"] = process.env["TEST_DATABASE_URL"] ?? "postgres://localhost:5432/amplify_test";
+const namesTestDb = (url: string | undefined) => !!url && new URL(url).pathname.replace("/", "").endsWith("_test");
+process.env["DATABASE_URL"] =
+  process.env["TEST_DATABASE_URL"] ??
+  (namesTestDb(process.env["DATABASE_URL"]) ? process.env["DATABASE_URL"] : "postgres://localhost:5432/amplify_test");
 process.env["JWT_SECRET"] ??= "test-jwt-secret-0123456789abcdef0123456789";
 process.env["COPILOT_SERVICE_JWT_SECRET"] ??= "test-copilot-secret-0123456789abcdef0123";
 process.env["FRONTEND_URL"] ??= "http://localhost:3000";
