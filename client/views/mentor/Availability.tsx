@@ -9,21 +9,29 @@ import {
   ConfirmModal,
   apiErrorMessage,
   browserTz,
+  durationLabel,
   fetchMe,
   isHttpsUrl,
+  minutesBetween,
   tzAbbr,
   updateMe,
   type ConfirmState,
 } from '@/components/mentor/mentorKit'
 import { addSlots, bulkDeleteSlots, getMyAvailability, type Slot } from '@/lib/api/mentorAvailability'
 import { cn } from '@/lib/utils'
+import { MENTOR_SLOT_MINUTES } from '../../../shared/mentorSlots'
 
 // ---------------------------------------------------------------------------
 // Date helpers (browser local time: the grid creates slots in local time)
 // ---------------------------------------------------------------------------
 
-const BASE_HOURS = Array.from({ length: 14 }, (_, i) => i + 7) // 07:00 .. 20:00
-/** Weekly repeat choices: 0 = only the selected times, N = also the same weekday and hour for the next N weeks. */
+/**
+ * Grid rows are start times in minutes after local midnight, one per slot
+ * length (30 minutes): 07:00, 07:30 .. 20:30.
+ */
+const BASE_STARTS = Array.from({ length: (14 * 60) / MENTOR_SLOT_MINUTES }, (_, i) => 7 * 60 + i * MENTOR_SLOT_MINUTES)
+const SLOT_LENGTH = durationLabel(MENTOR_SLOT_MINUTES)
+/** Weekly repeat choices: 0 = only the selected times, N = also the same weekday and time for the next N weeks. */
 const REPEAT_OPTIONS = [0, 1, 2, 4, 8, 12] as const
 /** Slots per POST. The API has no explicit cap, but this keeps each body far under the 100 kB JSON limit. */
 const ADD_BATCH = 150
@@ -31,12 +39,14 @@ const ADD_BATCH = 150
 function localKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-const cellKey = (d: Date, hour: number) => `${localKey(d)}|${hour}`
-/** "YYYY-MM-DD|H" key, shifted `weeks` weeks later, as a local Date at that hour. */
+/** Minutes after local midnight. */
+const minuteOfDay = (d: Date) => d.getHours() * 60 + d.getMinutes()
+const cellKey = (d: Date, min: number) => `${localKey(d)}|${min}`
+/** "YYYY-MM-DD|M" key (M = minutes after midnight), shifted `weeks` weeks later, as a local Date at that time. */
 function keyToDate(key: string, weeks = 0) {
-  const [dk, h] = key.split('|')
+  const [dk, m0] = key.split('|')
   const [y, m, d] = dk.split('-').map(Number)
-  return new Date(y, m - 1, d + weeks * 7, Number(h))
+  return new Date(y, m - 1, d + weeks * 7, 0, Number(m0))
 }
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 function startOfWeek(d: Date) {
@@ -50,7 +60,7 @@ function addDays(d: Date, n: number) {
   x.setDate(x.getDate() + n)
   return x
 }
-const hh = (h: number) => `${String(h).padStart(2, '0')}:00`
+const hh = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 const fmtLocal = (d: Date | string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', o).format(new Date(d))
 const slotLabel = (iso: string) =>
   `${fmtLocal(iso, { weekday: 'short', month: 'short', day: 'numeric' })}, ${fmtLocal(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} ${tzAbbr()}`
@@ -80,7 +90,7 @@ export default function Availability() {
   const [upcomingSlots, setUpcomingSlots] = useState<Slot[]>([])
   const [pastSlots, setPastSlots] = useState<Slot[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set()) // "YYYY-MM-DD|H"
+  const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set()) // "YYYY-MM-DD|M"
   const [selectedSlotIds, setSelectedSlotIds] = useState<Set<string>>(new Set())
   const [repeatWeeks, setRepeatWeeks] = useState<number>(0)
   const [excludedCells, setExcludedCells] = useState<Set<string>>(new Set()) // repeated times the mentor left out
@@ -115,28 +125,35 @@ export default function Availability() {
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart])
   const todayKey = localKey(now)
 
-  // Existing upcoming slots by "date|hour" (local)
+  // Existing upcoming slots by "date|minute" (local), on every grid time they
+  // cover: a 1-hour slot made before 30-minute sessions fills two rows.
   const slotByCell = useMemo(() => {
     const m = new Map<string, Slot>()
     for (const s of upcomingSlots) {
-      const d = new Date(s.startsAt)
-      m.set(`${localKey(d)}|${d.getHours()}`, s)
+      const start = new Date(s.startsAt)
+      const end = new Date(s.endsAt).getTime()
+      m.set(cellKey(start, minuteOfDay(start)), s)
+      for (let t = start.getTime() + MENTOR_SLOT_MINUTES * 60_000; t < end; t += MENTOR_SLOT_MINUTES * 60_000) {
+        const d = new Date(t)
+        m.set(cellKey(d, minuteOfDay(d)), s)
+      }
     }
     return m
   }, [upcomingSlots])
 
-  const hours = useMemo(() => {
-    const set = new Set(BASE_HOURS)
+  /** Grid rows (start times), widened to fit any slot this week outside 07:00-21:00. */
+  const rows = useMemo(() => {
+    const set = new Set(BASE_STARTS)
     const wkKeys = new Set(days.map(localKey))
     for (const s of upcomingSlots) {
       const d = new Date(s.startsAt)
-      if (wkKeys.has(localKey(d))) set.add(d.getHours())
+      if (wkKeys.has(localKey(d))) set.add(minuteOfDay(d))
     }
     return [...set].sort((a, b) => a - b)
   }, [days, upcomingSlots])
 
   // Every time the current selection would add: each selected cell, plus the
-  // same weekday and hour for the next `repeatWeeks` weeks. Times that already
+  // same weekday and time for the next `repeatWeeks` weeks. Times that already
   // exist (open or booked) or have passed are skipped and counted, so the
   // mentor is told before adding.
   const plan = useMemo(() => {
@@ -146,10 +163,10 @@ export default function Availability() {
     let existing = 0
     let passed = 0
     for (const key of selectedCells) {
-      const hour = Number(key.split('|')[1])
+      const min = Number(key.split('|')[1])
       for (let w = 0; w <= repeatWeeks; w++) {
         const at = keyToDate(key, w)
-        const k = cellKey(at, hour)
+        const k = cellKey(at, min)
         if (seen.has(k)) continue
         seen.add(k)
         if (w > 0 && excludedCells.has(k) && !selectedCells.has(k)) {
@@ -166,27 +183,27 @@ export default function Availability() {
   }, [selectedCells, repeatWeeks, excludedCells, slotByCell, now])
   const pending = plan.pending
 
-  function cellState(day: Date, hour: number): { state: CellState; slot?: Slot } {
-    const key = cellKey(day, hour)
+  function cellState(day: Date, min: number): { state: CellState; slot?: Slot } {
+    const key = cellKey(day, min)
     const slot = slotByCell.get(key)
     if (slot) {
       if (!slot.isAvailable) return { state: 'booked', slot }
       return { state: selectedSlotIds.has(slot.id) ? 'remove' : 'open', slot }
     }
-    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour)
+    const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, min)
     if (at <= now) return { state: 'past' }
     if (selectedCells.has(key)) return { state: 'sel' }
     if (plan.keys.has(key)) return { state: 'rep' }
     return { state: plan.left.has(key) ? 'skip' : 'free' }
   }
 
-  function toggleCell(day: Date, hour: number) {
-    const { state, slot } = cellState(day, hour)
+  function toggleCell(day: Date, min: number) {
+    const { state, slot } = cellState(day, min)
     if (state === 'open' || state === 'remove') {
       if (slot) toggleSlotId(slot.id)
       return
     }
-    const key = cellKey(day, hour)
+    const key = cellKey(day, min)
     if (state === 'rep') {
       // Leave this one repeated time out (e.g. a holiday).
       setExcludedCells((prev) => new Set(prev).add(key))
@@ -223,7 +240,7 @@ export default function Availability() {
     return { keys, allOn: keys.length > 0 && allOn }
   }
 
-  /** Select every free hour in a row or column, or clear them when all are already selected. */
+  /** Select every free time in a row or column, or clear them when all are already selected. */
   function toggleGroup(cells: [Date, number][]) {
     const { keys, allOn } = groupInfo(cells)
     if (keys.length === 0) return
@@ -363,7 +380,7 @@ export default function Availability() {
         <PageHeader
           className="mb-0"
           title="Availability"
-          subtitle="Open the times when mentees can book a session with you. Each slot is one hour."
+          subtitle={`Open the times when mentees can book a session with you. Each slot is ${MENTOR_SLOT_MINUTES} minutes, starting on the hour or the half hour.`}
         />
 
         <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
@@ -395,11 +412,11 @@ export default function Availability() {
 
             <div className="overflow-x-auto px-4 pb-4 pt-2">
               {loading ? (
-                <Skeleton className="h-[460px]" />
+                <Skeleton className="h-[760px]" />
               ) : (
                 <div
                   role="group"
-                  aria-label="Pick one hour slots"
+                  aria-label={`Pick ${SLOT_LENGTH} slots`}
                   style={gridVars}
                   className="grid min-w-[600px] grid-cols-[52px_repeat(var(--cols),minmax(0,1fr))] gap-1 max-md:min-w-[var(--mmin)] max-md:grid-cols-[44px_repeat(var(--mcols),minmax(0,1fr))]"
                 >
@@ -408,7 +425,7 @@ export default function Availability() {
                     const k = localKey(d)
                     const isToday = k === todayKey
                     const past = dayIsPast(d)
-                    const col = hours.map((h) => [d, h] as [Date, number])
+                    const col = rows.map((m) => [d, m] as [Date, number])
                     const { keys, allOn } = groupInfo(col)
                     return (
                       <button
@@ -416,7 +433,7 @@ export default function Availability() {
                         type="button"
                         disabled={keys.length === 0}
                         aria-pressed={keys.length === 0 ? undefined : allOn}
-                        aria-label={`Select every free hour on ${fmtLocal(d, { weekday: 'long', month: 'long', day: 'numeric' })}`}
+                        aria-label={`Select every free time on ${fmtLocal(d, { weekday: 'long', month: 'long', day: 'numeric' })}`}
                         title={keys.length === 0 ? undefined : allOn ? 'Clear this day' : 'Select this whole day'}
                         onClick={() => toggleGroup(col)}
                         className={cn(
@@ -438,9 +455,10 @@ export default function Availability() {
                       </button>
                     )
                   })}
-                  {hours.map((h) => {
+                  {rows.map((h) => {
                     const row = days.map((d) => [d, h] as [Date, number])
                     const { keys, allOn } = groupInfo(row)
+                    const half = h % 60 !== 0
                     return [
                     <button
                       key={`h-${h}`}
@@ -448,10 +466,11 @@ export default function Availability() {
                       disabled={keys.length === 0}
                       aria-pressed={keys.length === 0 ? undefined : allOn}
                       aria-label={`Select ${hh(h)} on every free day this week`}
-                      title={keys.length === 0 ? undefined : allOn ? 'Clear this hour' : 'Select this hour all week'}
+                      title={keys.length === 0 ? undefined : allOn ? 'Clear this time' : 'Select this time all week'}
                       onClick={() => toggleGroup(row)}
                       className={cn(
                         'flex items-center justify-end rounded-[7px] pe-1.5 text-[11px] tabular-nums text-ui-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ui-brand disabled:cursor-default',
+                        half && 'text-[10px] opacity-75',
                         keys.length > 0 && 'hover:bg-ui-surface-2 hover:text-ui-text',
                         allOn && 'bg-ui-brand-soft font-semibold text-ui-brand-text hover:bg-ui-brand-soft hover:text-ui-brand-text',
                       )}
@@ -485,7 +504,7 @@ export default function Availability() {
                   </strong>
                   <span className="text-xs text-ui-muted">
                     {pending.length === 0
-                      ? 'Click empty hours to select them, or a day or hour heading to select a whole column or row. Click an open slot to select it for removal.'
+                      ? 'Click empty times to select them, or a day or time heading to select a whole column or row. Click an open slot to select it for removal.'
                       : repeatWeeks > 0
                         ? `${pendingSummary} Repeats weekly; click a repeated time to leave it out.`
                         : pendingSummary}
@@ -563,12 +582,14 @@ export default function Availability() {
                           className="h-4 w-4 shrink-0 accent-ui-brand"
                         />
                         <span className="flex-1">{slotLabel(s.startsAt)}</span>
+                        <SlotLength slot={s} />
                         <Chip tone="brand" className="rounded-full">Available</Chip>
                       </label>
                     ) : (
                       <div key={s.id} className="flex items-center gap-2.5 border-t border-ui-line px-4 py-2.5 text-[13px] text-ui-text">
                         <span className="w-4 shrink-0" />
                         <span className="flex-1">{slotLabel(s.startsAt)}</span>
+                        <SlotLength slot={s} />
                         <Chip className="rounded-full"><Lock className="h-3 w-3" aria-hidden />Booked</Chip>
                       </div>
                     ),
@@ -608,6 +629,7 @@ export default function Availability() {
                     pastSlots.map((s) => (
                       <div key={s.id} className="flex items-center gap-2.5 border-t border-ui-line px-4 py-2.5 text-[13px] text-ui-muted">
                         <span className="flex-1">{slotLabel(s.startsAt)}</span>
+                        <SlotLength slot={s} />
                         <Chip className="rounded-full">{s.isAvailable ? 'Not booked' : 'Booked'}</Chip>
                       </div>
                     ))
@@ -635,6 +657,11 @@ export default function Availability() {
 }
 
 // ---------------------------------------------------------------------------
+
+/** The slot's real length: "30 min", or "1 hour" for one made before 30-minute sessions. */
+function SlotLength({ slot }: { slot: Slot }) {
+  return <span className="shrink-0 text-xs tabular-nums text-ui-muted">{durationLabel(minutesBetween(slot.startsAt, slot.endsAt))}</span>
+}
 
 function Legend({ swatch, children }: { swatch: string; children: React.ReactNode }) {
   return (
@@ -665,7 +692,7 @@ function GridCell({ state, label, hideOnMobile, onClick }: { state: CellState; l
       aria-label={label + suffix}
       onClick={onClick}
       className={cn(
-        'inline-flex h-[30px] items-center justify-center gap-1 rounded-[7px] border p-0 text-[11px] font-semibold transition-colors',
+        'inline-flex h-[26px] items-center justify-center gap-1 rounded-[7px] border p-0 text-[11px] font-semibold transition-colors',
         hideOnMobile && 'max-md:hidden',
         state === 'free' && 'border-ui-line bg-ui-surface text-ui-text hover:bg-ui-surface-2',
         state === 'past' && 'cursor-not-allowed border-transparent bg-[repeating-linear-gradient(135deg,var(--color-ui-surface-2)_0_4px,var(--color-ui-bg)_4px_8px)]',
@@ -758,9 +785,9 @@ function BookingSettings({
         <span className="text-[13px] font-semibold text-ui-text">Session length</span>
         <span className="flex min-h-10 items-center gap-2 rounded-[10px] bg-ui-surface-2 px-3 text-sm text-ui-text">
           <Timer className="h-4 w-4 text-ui-muted" strokeWidth={1.75} aria-hidden />
-          1 hour
+          {SLOT_LENGTH}
         </span>
-        <span className="text-xs text-ui-muted">Every slot you add is one hour long.</span>
+        <span className="text-xs text-ui-muted">Every slot you add is {MENTOR_SLOT_MINUTES} minutes long. Slots start on the hour or the half hour.</span>
       </div>
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] font-semibold text-ui-text">Timezone</span>

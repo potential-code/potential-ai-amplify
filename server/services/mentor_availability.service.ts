@@ -4,6 +4,12 @@ import { db } from "../db";
 import { mentorAvailabilitySlots, mentorSessions, users } from "../db/schema";
 import { AppError } from "../utils/app-error";
 import { sessionLinkFor, type SessionLink } from "./sessionLinks";
+import { MENTOR_SLOT_MINUTES, isValidSlotStart } from "../../shared/mentorSlots";
+
+export { MENTOR_SLOT_MINUTES };
+
+/** A new slot's end: MENTOR_SLOT_MINUTES after its start. */
+export const slotEnd = (startsAt: Date): Date => new Date(startsAt.getTime() + MENTOR_SLOT_MINUTES * 60_000);
 
 // Re-export the slot type for use in controllers/routes.
 export type Slot = typeof mentorAvailabilitySlots.$inferSelect;
@@ -89,15 +95,24 @@ function toSessionWithSlot(row: SessionRow, now: Date = new Date()): SessionWith
 /**
  * Bulk-inserts availability slots for a mentor.
  *
- * Each slot is exactly 1 hour (endsAt = startsAt + 3600s).
- * Rejects slots whose startsAt is in the past.
+ * Each slot is MENTOR_SLOT_MINUTES long (30 minutes: endsAt = startsAt +
+ * 30 min). Starts may fall on :00 or :30 in the mentor's timezone (the
+ * server checks a 15-minute UTC boundary, shared/mentorSlots.ts). Slots made
+ * before 30-minute sessions keep their stored 1-hour start and end.
+ *
+ * A new slot that overlaps one the mentor already has (open or booked, of
+ * any length) is skipped, as is one that overlaps an earlier slot in the same
+ * request; the count comes back as skippedDuplicates. Back-to-back slots
+ * (10:00-10:30 and 10:30-11:00) don't overlap.
  *
  * @param mentorUserId - The authenticated mentor's user ID.
  * @param slots        - Array of objects with a `startsAt` Date.
  * @returns The inserted slot rows.
  *
- * @throws AppError(400, "EMPTY_SLOTS")  — slots array is empty.
- * @throws AppError(400, "PAST_DATE")    — any slot starts at or before now.
+ * @throws AppError(400, "EMPTY_SLOTS")      — slots array is empty.
+ * @throws AppError(400, "PAST_DATE")        — any slot starts at or before now.
+ * @throws AppError(400, "BAD_SLOT_START")   — a start isn't on a half hour.
+ * @throws AppError(409, "DUPLICATE_SLOTS")  — every slot already exists or overlaps one.
  */
 export async function addSlots(
   mentorUserId: string,
@@ -109,27 +124,39 @@ export async function addSlots(
 
   const now = new Date();
   for (const slot of slots) {
+    if (!isValidSlotStart(slot.startsAt)) {
+      throw new AppError("Slots start on the hour or the half hour", 400, "BAD_SLOT_START");
+    }
     if (slot.startsAt <= now) {
       throw new AppError("Cannot add slots in the past", 400, "PAST_DATE");
     }
   }
 
-  // Fetch any existing slots that clash with the incoming times.
+  const sorted = [...slots].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  const first = sorted[0]!.startsAt;
+  const lastEnd = slotEnd(sorted[sorted.length - 1]!.startsAt);
+
+  // The mentor's existing slots that could overlap the incoming times.
   const existing = await db
-    .select({ startsAt: mentorAvailabilitySlots.startsAt })
+    .select({ startsAt: mentorAvailabilitySlots.startsAt, endsAt: mentorAvailabilitySlots.endsAt })
     .from(mentorAvailabilitySlots)
     .where(
       and(
         eq(mentorAvailabilitySlots.mentorUserId, mentorUserId),
-        inArray(
-          mentorAvailabilitySlots.startsAt,
-          slots.map((s) => s.startsAt),
-        ),
+        lt(mentorAvailabilitySlots.startsAt, lastEnd),
+        gt(mentorAvailabilitySlots.endsAt, first),
       ),
     );
 
-  const takenMs = new Set(existing.map((s) => s.startsAt.getTime()));
-  const newSlots = slots.filter((s) => !takenMs.has(s.startsAt.getTime()));
+  const taken = existing.map((s) => ({ start: s.startsAt.getTime(), end: s.endsAt.getTime() }));
+  const newSlots: { startsAt: Date; endsAt: Date }[] = [];
+  for (const s of sorted) {
+    const start = s.startsAt.getTime();
+    const end = slotEnd(s.startsAt).getTime();
+    if (taken.some((t) => t.start < end && t.end > start)) continue;
+    taken.push({ start, end });
+    newSlots.push({ startsAt: s.startsAt, endsAt: new Date(end) });
+  }
   const skippedDuplicates = slots.length - newSlots.length;
 
   if (newSlots.length === 0) {
@@ -143,7 +170,7 @@ export async function addSlots(
   const values = newSlots.map((slot) => ({
     mentorUserId,
     startsAt: slot.startsAt,
-    endsAt: new Date(slot.startsAt.getTime() + 60 * 60 * 1000),
+    endsAt: slot.endsAt,
     isAvailable: true,
   }));
 

@@ -18,6 +18,16 @@ import { cn } from '@/lib/utils'
 import { optimizedSrc } from '@/lib/images'
 import { initialsAvatar } from '@/lib/initialsAvatar'
 import { joinLinkProps } from '@/lib/video/joinLink'
+import { MENTOR_SLOT_MINUTES } from '../../../../shared/mentorSlots'
+
+/** A slot's real length: "30 min", or "1 hour" for one made before 30-minute sessions. */
+function slotLength(slot: Slot | null): string {
+  if (!slot) return `${MENTOR_SLOT_MINUTES} min`
+  const mins = Math.round((new Date(slot.endsAt).getTime() - new Date(slot.startsAt).getTime()) / 60000)
+  if (!Number.isFinite(mins) || mins <= 0) return `${MENTOR_SLOT_MINUTES} min`
+  if (mins % 60 === 0) return mins === 60 ? '1 hour' : `${mins / 60} hours`
+  return `${mins} min`
+}
 
 // ── Calendar helpers (same logic as BookingModal) ──────────────────────────
 
@@ -564,7 +574,7 @@ export function MentorBookingWidget({ mentorName, respond, onRegisterCancel, onD
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[12px] text-ui-muted font-medium">Duration</span>
-                  <span className="text-[12px] text-ui-text font-semibold">1 hour</span>
+                  <span className="text-[12px] text-ui-text font-semibold">{slotLength(selectedSlot)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[12px] text-ui-muted font-medium">Cost</span>
@@ -623,7 +633,7 @@ export function MentorBookingWidget({ mentorName, respond, onRegisterCancel, onD
               </div>
               <div className="flex justify-between">
                 <span className="text-[12px] text-ui-muted font-medium">Duration</span>
-                <span className="text-[12px] font-semibold text-ui-text">1 hour</span>
+                <span className="text-[12px] font-semibold text-ui-text">{slotLength(selectedSlot)}</span>
               </div>
             </div>
             {confirmedSession.session.meetingLink && (

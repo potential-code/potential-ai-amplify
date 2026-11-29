@@ -103,6 +103,23 @@ export async function markAllRead(userId: string): Promise<number> {
   return rows.length;
 }
 
+/**
+ * A session's length from its real start and end: "30 minutes", or "1 hour"
+ * for a session booked before 30-minute sessions (it keeps its stored length).
+ */
+export function sessionLength(startsAt: Date, endsAt: Date): string {
+  const mins = Math.round((endsAt.getTime() - startsAt.getTime()) / 60_000);
+  if (!Number.isFinite(mins) || mins <= 0) return "";
+  if (mins % 60 === 0) return mins === 60 ? "1 hour" : `${mins / 60} hours`;
+  return `${mins} minutes`;
+}
+
+/** "<date and time> (30 minutes)": an email's date line with the session's real length. */
+export function withLength(when: string, startsAt: Date, endsAt: Date): string {
+  const length = sessionLength(startsAt, endsAt);
+  return length ? `${when} (${length})` : when;
+}
+
 /** "Mon 5 Oct, 10:00" in the user's timezone (UAE time when unknown). */
 export function whenLabel(d: Date, timezone?: string | null): string {
   const tz = timezone || "Asia/Dubai";

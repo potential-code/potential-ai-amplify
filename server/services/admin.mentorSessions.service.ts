@@ -76,7 +76,7 @@ export async function listAdminMentorSessions(): Promise<{
         provider,
         linkKind: sessionLinkFor(s, mentorLink).kind,
         video: {
-          status: callStatus({ provider, cancelled: s.status === "cancelled", startsAt, endsAt, videoStartedAt: s.videoStartedAt, videoEndedAt: s.videoEndedAt, attendance: calls }),
+          status: callStatus({ kind: "session", provider, cancelled: s.status === "cancelled", startsAt, endsAt, videoStartedAt: s.videoStartedAt, videoEndedAt: s.videoEndedAt, attendance: calls }),
           startedAt: iso(s.videoStartedAt),
           endedAt: iso(s.videoEndedAt),
           attendance: calls,

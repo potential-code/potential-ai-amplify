@@ -51,7 +51,7 @@ const mentorIds: string[] = []
 
 const fromNow = (min: number) => new Date(Date.now() + min * 60_000)
 
-async function slot(mentorId: string, startMin: number, lengthMin = 60): Promise<string> {
+async function slot(mentorId: string, startMin: number, lengthMin = 30): Promise<string> {
   const [s] = await db.insert(mentorAvailabilitySlots).values({ mentorUserId: mentorId, startsAt: fromNow(startMin), endsAt: fromNow(startMin + lengthMin) }).returning()
   return s!.id
 }
@@ -60,7 +60,7 @@ type Booked = { session: { id: string; meetingLink: string | null; linkKind: str
 const book = (token: string, slotId: string) => api<Booked>('POST', '/api/sessions', { token, body: { slotId } })
 const row = async (id: string) => (await db.select().from(mentorSessions).where(eq(mentorSessions.id, id)))[0]!
 
-type Ctx = { state: string; role: string; displayName: string; provider: string; opensAt: string; closesAt: string; recorded: boolean; hostPresent: boolean }
+type Ctx = { state: string; role: string; displayName: string; provider: string; startsAt: string; endsAt: string; opensAt: string; closesAt: string; hardEndsAt: string; recorded: boolean; hostPresent: boolean }
 type Tok = { token: string; topic: string; passcode: string; userName: string; role: string; expiresAt: string; recorded: boolean }
 const ctxOf = (kind: string, id: string, token: string, q = '') => api<{ data: Ctx; error?: { code: string } }>('GET', `/api/video/${kind}/${id}${q}`, { token })
 const tokenOf = (kind: string, id: string, token: string, body: object = {}) =>
@@ -137,9 +137,15 @@ describe('the Video SDK JWT', () => {
     expect(() => jwt.verify(token, 'another-secret')).toThrow()
   })
 
-  it('keeps exp between 30 minutes and 48 hours after iat', () => {
+  it('keeps exp between 30 minutes and 48 hours after iat, and never past the hard end', () => {
+    // The hard end is a minute away: exp is the hard end, iat 30 minutes before it (Zoom's minimum).
     const short = videoSdkClaims({ appKey: SDK_KEY, topic: 't', roleType: 0, until: new Date(+now + 60_000), now })
+    expect(short.exp).toBe(Math.floor(+now / 1000) + 60)
     expect(short.exp - short.iat).toBe(MIN_LIFETIME_S)
+    // A 30-minute session joined at its start: hard end 35 minutes away, iat is now (minus skew).
+    const session = videoSdkClaims({ appKey: SDK_KEY, topic: 't', roleType: 0, until: new Date(+now + 35 * 60_000), now })
+    expect(session.exp).toBe(Math.floor(+now / 1000) + 35 * 60)
+    expect(session.iat).toBe(Math.floor(+now / 1000) - 30)
     const long = videoSdkClaims({ appKey: SDK_KEY, topic: 't', roleType: 0, until: new Date(+now + 10 * 86_400_000), now })
     expect(long.exp - long.iat).toBe(MAX_LIFETIME_S)
     expect(short.role_type).toBe(0)
@@ -242,6 +248,9 @@ describe('a mentor session in AI Amplify', () => {
       expect(body).toContain('no Zoom app needed')
       expect(body).not.toContain('zoom.us')
       expect(body).not.toContain(LINK)
+      // The date line says how long the session is; the room opens 10 minutes before.
+      expect(body).toContain('(30 minutes)')
+      expect(body).toContain('opens 10 minutes before the start')
     }
   })
 
@@ -283,9 +292,17 @@ describe('a mentor session in AI Amplify', () => {
     const part = jwt.verify(pt.body.data.token, SDK_SECRET) as Record<string, number>
     expect(part.role_type).toBe(0)
     expect(pt.body.data).toMatchObject({ userName: 'Noor Khalid', role: 'participant', topic: ht.body.data.topic, passcode: ht.body.data.passcode })
-    // The token lasts until the window closes (end + 30 minutes), at least Zoom's 30-minute minimum.
-    expect(part['exp']! * 1000).toBeGreaterThanOrEqual(Date.parse(l.body.data.closesAt) - 1000)
+    // The context carries the hard end: the scheduled end + 5 minutes; the room opened 10 minutes before the start.
+    const c = l.body.data
+    expect(Date.parse(c.endsAt) - Date.parse(c.startsAt)).toBe(30 * 60_000)
+    expect(Date.parse(c.hardEndsAt)).toBe(Date.parse(c.endsAt) + 5 * 60_000)
+    expect(c.closesAt).toBe(c.hardEndsAt)
+    expect(Date.parse(c.opensAt)).toBe(Date.parse(c.startsAt) - 10 * 60_000)
+    // The token expires at the hard end, never later, and lasts at least Zoom's 30-minute minimum.
+    expect(part['exp']!).toBe(Math.floor(Date.parse(c.hardEndsAt) / 1000))
+    expect(Date.parse(pt.body.data.expiresAt)).toBeLessThanOrEqual(Date.parse(c.hardEndsAt))
     expect(part['exp']! - part['iat']!).toBeGreaterThanOrEqual(1800)
+
   })
 
   it('never sends the SDK secret to a client', async () => {
@@ -367,16 +384,42 @@ describe('a mentor session in AI Amplify', () => {
     const later = await book(learner.token, await slot(mentor.id, 24 * 60))
     const early = await ctxOf('sessions', later.body.session.id, learner.token)
     expect(early.body.data.state).toBe('too_early')
-    expect((await tokenOf('sessions', later.body.session.id, learner.token)).body.error?.code).toBe('TOO_EARLY')
+    const refused = await tokenOf('sessions', later.body.session.id, learner.token)
+    expect(refused.body.error?.code).toBe('TOO_EARLY')
+    expect(JSON.stringify(refused.body)).toContain('10 minutes')
 
-    // A session that ended 31 minutes ago (written directly: booking refuses the past).
-    const [past] = await db.insert(mentorAvailabilitySlots).values({ mentorUserId: mentor.id, startsAt: fromNow(-91), endsAt: fromNow(-31), isAvailable: false }).returning()
+    // A session that ended 6 minutes ago (written directly: booking refuses the past): past the hard end.
+    const [past] = await db.insert(mentorAvailabilitySlots).values({ mentorUserId: mentor.id, startsAt: fromNow(-36), endsAt: fromNow(-6), isAvailable: false }).returning()
     const [ended] = await db.insert(mentorSessions).values({ slotId: past!.id, mentorUserId: mentor.id, smeUserId: learner.id, videoProvider: 'videosdk' }).returning()
     expect((await ctxOf('sessions', ended!.id, learner.token)).body.data.state).toBe('ended')
     expect((await tokenOf('sessions', ended!.id, mentorToken)).body.error?.code).toBe('CALL_ENDED')
-    // 29 minutes after the end it is still open.
-    await db.update(mentorAvailabilitySlots).set({ startsAt: fromNow(-89), endsAt: fromNow(-29) }).where(eq(mentorAvailabilitySlots.id, past!.id))
-    expect((await tokenOf('sessions', ended!.id, mentorToken)).status).toBe(200)
+    // 4 minutes after the end it is still open; the token expires at the hard end, a minute away.
+    await db.update(mentorAvailabilitySlots).set({ startsAt: fromNow(-34), endsAt: fromNow(-4) }).where(eq(mentorAvailabilitySlots.id, past!.id))
+    const late = await tokenOf('sessions', ended!.id, mentorToken)
+    expect(late.status).toBe(200)
+    const lateCtx = (await ctxOf('sessions', ended!.id, mentorToken)).body.data
+    const claims = jwt.decode(late.body.data.token) as Record<string, number>
+    expect(claims['exp']!).toBe(Math.floor(Date.parse(lateCtx.hardEndsAt) / 1000))
+    expect(claims['exp']! * 1000).toBeLessThan(Date.now() + 2 * 60_000)
+    expect(claims['exp']! - claims['iat']!).toBe(1800)
+  })
+
+  it('opens 10 minutes before the start, not earlier', async () => {
+    const soon = await book(learner.token, await slot(mentor.id, 12))
+    expect((await ctxOf('sessions', soon.body.session.id, learner.token)).body.data.state).toBe('too_early')
+    expect((await tokenOf('sessions', soon.body.session.id, learner.token)).body.error?.code).toBe('TOO_EARLY')
+    // Moved to start in 9 minutes: open.
+    const [r] = await db.select({ slotId: mentorSessions.slotId }).from(mentorSessions).where(eq(mentorSessions.id, soon.body.session.id))
+    await db.update(mentorAvailabilitySlots).set({ startsAt: fromNow(9), endsAt: fromNow(39) }).where(eq(mentorAvailabilitySlots.id, r!.slotId))
+    expect((await ctxOf('sessions', soon.body.session.id, learner.token)).body.data.state).toBe('open')
+    expect((await tokenOf('sessions', soon.body.session.id, learner.token)).status).toBe(200)
+  })
+
+  it('a 1-hour session booked before the change keeps its stored end, and its hard end follows it', async () => {
+    const res = await book(learner.token, await slot(mentor.id, 3, 60))
+    const c = (await ctxOf('sessions', res.body.session.id, learner.token)).body.data
+    expect(Date.parse(c.endsAt) - Date.parse(c.startsAt)).toBe(60 * 60_000)
+    expect(Date.parse(c.hardEndsAt)).toBe(Date.parse(c.endsAt) + 5 * 60_000)
   })
 
   it('refuses a cancelled session', async () => {
@@ -433,6 +476,13 @@ describe('a live event in AI Amplify', () => {
     expect(t.body.data.userName).toBe('Noor Khalid')
     const h = await tokenOf('events', eventId, adminToken)
     expect(jwt.verify(h.body.data.token, SDK_SECRET)).toMatchObject({ role_type: 1, tpc: t.body.data.topic })
+    // An event keeps the length the admin set (60 minutes here) and ends hard 5 minutes after it; it opens 15 minutes early.
+    const c = (await ctxOf('events', eventId, learner.token)).body.data
+    expect(Date.parse(c.endsAt) - Date.parse(c.startsAt)).toBe(60 * 60_000)
+    expect(Date.parse(c.hardEndsAt)).toBe(Date.parse(c.endsAt) + 5 * 60_000)
+    expect(Date.parse(c.opensAt)).toBe(Date.parse(c.startsAt) - 15 * 60_000)
+    expect((jwt.decode(t.body.data.token) as Record<string, number>)['exp']).toBe(Math.floor(Date.parse(c.hardEndsAt) / 1000))
+
     expect(h.body.data.userName).toBe('Amal Admin (AI Amplify)')
     expect((await tokenOf('events', eventId, stranger.token)).status).toBe(403)
   })

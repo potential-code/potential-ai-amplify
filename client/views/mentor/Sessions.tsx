@@ -354,7 +354,7 @@ function UpcomingCard({
         </div>
         <div className="col-span-full flex flex-wrap justify-end gap-2 max-sm:[&>*]:grow xl:col-span-1">
           {s.meetingLink ? (
-            <a {...joinLinkProps(s.meetingLink, s.linkKind)} className={btn()} title={isPlatformLink(s.linkKind) ? 'The call is here in AI Amplify, in your browser, with no Zoom app. It opens 15 minutes before the start.' : undefined}>
+            <a {...joinLinkProps(s.meetingLink, s.linkKind)} className={btn()} title={isPlatformLink(s.linkKind) ? 'The call is here in AI Amplify, in your browser, with no Zoom app. It opens 10 minutes before the start.' : undefined}>
               <Video className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
               {isPlatformLink(s.linkKind) ? 'Join the call' : 'Join'}
               {!isPlatformLink(s.linkKind) && (

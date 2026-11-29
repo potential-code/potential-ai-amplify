@@ -61,7 +61,7 @@ export async function getAnalytics(
 /**
  * POST /api/mentor/availability
  *
- * Accepts an array of ISO datetime strings and creates 1-hour availability
+ * Accepts an array of ISO datetime strings and creates 30-minute availability
  * slots for the authenticated mentor.
  */
 export async function postAvailability(

@@ -16,7 +16,10 @@ export interface CallContext {
   startsAt: string
   endsAt: string
   opensAt: string
+  /** The same as hardEndsAt: no token is issued after it. */
   closesAt: string
+  /** The call ends for everyone at this time (the scheduled end + 5 minutes). Tokens expire by then. */
+  hardEndsAt: string
   state: CallState
   provider: 'videosdk' | 'meetings' | 'link' | null
   role: CallRole

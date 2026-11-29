@@ -124,7 +124,7 @@ function adminView(e: LiveEvent, bookings: number, attended: number, video: Atte
     /** In-platform calls: the call's state and who is in it (Video SDK events only). */
     video: inPlatform(e)
       ? {
-          status: callStatus({ provider: 'videosdk', cancelled: false, startsAt: e.startsAt, endsAt: e.endsAt, videoStartedAt: e.videoStartedAt, videoEndedAt: e.videoEndedAt, attendance: video }) as CallStatus,
+          status: callStatus({ kind: 'event', provider: 'videosdk', cancelled: false, startsAt: e.startsAt, endsAt: e.endsAt, videoStartedAt: e.videoStartedAt, videoEndedAt: e.videoEndedAt, attendance: video }) as CallStatus,
           joined: video.filter((a) => a.joinedAt).length,
           online: video.filter((a) => a.online).length,
           startedAt: e.videoStartedAt?.toISOString() ?? null,

@@ -34,8 +34,14 @@ export interface VideoSdkClaims {
 }
 
 /**
- * The claims for one join: expiring at `until` (the end of the join window),
- * kept inside Zoom's allowed lifetime.
+ * The claims for one join, expiring at `until` (the call's hard end) and
+ * never later, inside Zoom's allowed lifetime.
+ *
+ * Zoom wants exp at least 30 minutes after iat, but a mentor session's hard
+ * end can be less than 30 minutes away when someone joins (or rejoins). Then
+ * iat is set earlier, to exactly 30 minutes before exp, rather than letting
+ * exp run past the hard end. Otherwise iat is now minus the clock-skew margin.
+ * A window longer than 48 hours (a very long event) is cut at 48 hours.
  */
 export function videoSdkClaims(input: {
   appKey: string;
@@ -47,9 +53,8 @@ export function videoSdkClaims(input: {
   now?: Date;
 }): VideoSdkClaims {
   const now = Math.floor((input.now ?? new Date()).getTime() / 1000);
-  const iat = now - IAT_SKEW_S;
-  const wanted = Math.floor(input.until.getTime() / 1000);
-  const exp = Math.min(Math.max(wanted, iat + MIN_LIFETIME_S), iat + MAX_LIFETIME_S);
+  const exp = Math.min(Math.floor(input.until.getTime() / 1000), now - IAT_SKEW_S + MAX_LIFETIME_S);
+  const iat = Math.min(now - IAT_SKEW_S, exp - MIN_LIFETIME_S);
   const claims: VideoSdkClaims = { app_key: input.appKey, tpc: input.topic, role_type: input.roleType, version: 1, iat, exp };
   if (input.userKey) claims.user_key = input.userKey.slice(0, 36);
   if (input.sessionKey) claims.session_key = input.sessionKey.slice(0, 36);

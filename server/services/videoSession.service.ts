@@ -6,8 +6,8 @@ import { AppError } from "../utils/app-error";
 import { recordAuditEvent } from "../middleware/audit-log";
 import {
   eventProviderOf,
-  JOIN_EARLY_MINUTES,
-  JOIN_LATE_MINUTES,
+  CALL_HARD_END_MINUTES,
+  joinEarlyMinutes,
   sessionProviderOf,
   CALL_BRAND,
   supportJoinEnabled,
@@ -24,7 +24,9 @@ import { getRecordingSetting } from "./platformSettings.service";
  * who may join, when, in which role, and the short-lived JWT that lets them
  * in. The SDK secret never leaves this server; the browser gets a signed
  * token for one person and one session, and only while the join window is
- * open (15 minutes before the start to 30 minutes after the end).
+ * open (mentor sessions: 10 minutes before the start; live events: 15) until
+ * the hard end, 5 minutes after the scheduled end (video/config.ts). The
+ * token expires at the hard end, and none is issued after it.
  *
  *  - Mentor session: its mentor (host, role_type 1), its learner (participant,
  *    0). An admin only with VIDEO_SUPPORT_JOIN=true, as "AI Amplify support"
@@ -54,7 +56,10 @@ export interface CallContext {
   startsAt: string;
   endsAt: string;
   opensAt: string;
+  /** The same as hardEndsAt: no token is issued after it. */
   closesAt: string;
+  /** The call ends for everyone at this time (endsAt + 5 minutes); tokens expire by then. */
+  hardEndsAt: string;
   state: CallState;
   provider: VideoProvider | null;
   role: CallRole;
@@ -85,14 +90,16 @@ export interface CallToken {
 
 const minutes = (n: number) => n * 60_000;
 
-export function joinWindow(startsAt: Date, endsAt: Date): { opensAt: Date; closesAt: Date } {
-  return { opensAt: new Date(startsAt.getTime() - minutes(JOIN_EARLY_MINUTES)), closesAt: new Date(endsAt.getTime() + minutes(JOIN_LATE_MINUTES)) };
+/** When a call opens and when it ends for everyone (the hard end; closesAt is the same time). */
+export function joinWindow(kind: CallKind, startsAt: Date, endsAt: Date): { opensAt: Date; closesAt: Date; hardEndsAt: Date } {
+  const hardEndsAt = new Date(endsAt.getTime() + minutes(CALL_HARD_END_MINUTES));
+  return { opensAt: new Date(startsAt.getTime() - minutes(joinEarlyMinutes(kind))), closesAt: hardEndsAt, hardEndsAt };
 }
 
-function windowState(startsAt: Date, endsAt: Date, now: Date): "open" | "too_early" | "ended" {
-  const { opensAt, closesAt } = joinWindow(startsAt, endsAt);
+function windowState(kind: CallKind, startsAt: Date, endsAt: Date, now: Date): "open" | "too_early" | "ended" {
+  const { opensAt, hardEndsAt } = joinWindow(kind, startsAt, endsAt);
   if (now < opensAt) return "too_early";
-  if (now > closesAt) return "ended";
+  if (now >= hardEndsAt) return "ended";
   return "open";
 }
 
@@ -181,8 +188,8 @@ async function resolveSession(id: string, user: AuthUser, now: Date, wantSupport
         ? "elsewhere"
         : !videoSdkConfigured()
           ? "unavailable"
-          : windowState(ctx.startsAt, ctx.endsAt, now);
-  const { opensAt, closesAt } = joinWindow(ctx.startsAt, ctx.endsAt);
+          : windowState("session", ctx.startsAt, ctx.endsAt, now);
+  const { opensAt, closesAt, hardEndsAt } = joinWindow("session", ctx.startsAt, ctx.endsAt);
   const otherName = role === "host" ? mentee : role === "participant" ? ctx.mentor.fullName : `${ctx.mentor.fullName} · ${mentee}`;
   return {
     storedRecording: s.videoRecording,
@@ -198,6 +205,7 @@ async function resolveSession(id: string, user: AuthUser, now: Date, wantSupport
       endsAt: ctx.endsAt.toISOString(),
       opensAt: opensAt.toISOString(),
       closesAt: closesAt.toISOString(),
+      hardEndsAt: hardEndsAt.toISOString(),
       state,
       provider,
       role,
@@ -228,8 +236,8 @@ async function resolveEvent(id: string, user: AuthUser, now: Date): Promise<Reso
   }
   const provider = eventProviderOf(event);
   const state: CallState =
-    provider !== "videosdk" ? "elsewhere" : !videoSdkConfigured() ? "unavailable" : windowState(event.startsAt, event.endsAt, now);
-  const { opensAt, closesAt } = joinWindow(event.startsAt, event.endsAt);
+    provider !== "videosdk" ? "elsewhere" : !videoSdkConfigured() ? "unavailable" : windowState("event", event.startsAt, event.endsAt, now);
+  const { opensAt, closesAt, hardEndsAt } = joinWindow("event", event.startsAt, event.endsAt);
   const name = me?.fullName ?? "";
   return {
     storedRecording: event.videoRecording,
@@ -245,6 +253,7 @@ async function resolveEvent(id: string, user: AuthUser, now: Date): Promise<Reso
       endsAt: event.endsAt.toISOString(),
       opensAt: opensAt.toISOString(),
       closesAt: closesAt.toISOString(),
+      hardEndsAt: hardEndsAt.toISOString(),
       state,
       provider,
       role,
@@ -315,8 +324,8 @@ export function storedTopicFor(kind: CallKind, id: string): string | null {
   return creds ? deriveTopic(creds, kind === "session" ? "ms" : "ev", id) : null;
 }
 
-const STATE_ERRORS: Record<Exclude<CallState, "open">, () => AppError> = {
-  too_early: () => new AppError(`The call opens ${JOIN_EARLY_MINUTES} minutes before the start.`, 403, "TOO_EARLY"),
+const STATE_ERRORS: Record<Exclude<CallState, "open">, (kind: CallKind) => AppError> = {
+  too_early: (kind) => new AppError(`The call opens ${joinEarlyMinutes(kind)} minutes before the start.`, 403, "TOO_EARLY"),
   ended: () => new AppError("This call has finished.", 403, "CALL_ENDED"),
   cancelled: () => new AppError("This session was cancelled.", 409, "SESSION_CANCELLED"),
   elsewhere: () => new AppError(`This session doesn't take place in ${CALL_BRAND.name}. Use the link on your dashboard.`, 409, "NOT_IN_PLATFORM"),
@@ -342,9 +351,9 @@ export async function issueCallToken(
 ): Promise<CallToken> {
   const now = opts.now ?? new Date();
   const { ctx, storedTopic, storedRecording } = await resolve(kind, id, user, { ...opts, now });
-  if (ctx.state !== "open") throw STATE_ERRORS[ctx.state]();
+  if (ctx.state !== "open") throw STATE_ERRORS[ctx.state](kind);
   const creds = videoSdkCredentials();
-  if (!creds) throw STATE_ERRORS.unavailable();
+  if (!creds) throw STATE_ERRORS.unavailable(kind);
 
   const topic = await topicFor(kind, id, storedTopic);
   const recorded = await recordingFor(kind, id, storedRecording);
@@ -352,7 +361,8 @@ export async function issueCallToken(
     appKey: creds.key,
     topic,
     roleType: ctx.role === "host" ? 1 : 0,
-    until: new Date(ctx.closesAt),
+    // Expires at the hard end, never later (jwt.ts backdates iat when Zoom's 30-minute minimum would overrun it).
+    until: new Date(ctx.hardEndsAt),
     userKey: user.userId,
     sessionKey: id,
     now,
@@ -491,6 +501,8 @@ export async function attendanceFor(kind: CallKind, ids: string[]): Promise<Map<
 export type CallStatus = "scheduled" | "open" | "live" | "ended" | "cancelled" | "not_in_platform";
 
 export function callStatus(input: {
+  /** Which window applies: a mentor session's (10 minutes early) or an event's (15). */
+  kind: CallKind;
   provider: VideoProvider | null;
   cancelled: boolean;
   startsAt: Date;
@@ -504,7 +516,7 @@ export function callStatus(input: {
   if (input.provider !== "videosdk") return "not_in_platform";
   const now = input.now ?? new Date();
   if (input.attendance.some((a) => a.online) || (input.videoStartedAt && !input.videoEndedAt)) return "live";
-  const w = windowState(input.startsAt, input.endsAt, now);
+  const w = windowState(input.kind, input.startsAt, input.endsAt, now);
   if (w === "too_early") return "scheduled";
   if (w === "ended" || input.videoEndedAt) return "ended";
   return "open";

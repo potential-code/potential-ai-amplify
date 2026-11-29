@@ -117,6 +117,17 @@ export const eventCallPath = (id: string) => `/live/${id}`;
 export const sessionCallUrl = (id: string) => `${siteUrl()}${sessionCallPath(id)}`;
 export const eventCallUrl = (id: string) => `${siteUrl()}${eventCallPath(id)}`;
 
-/** Who may join, and when: 15 minutes before the start until 30 minutes after the end. */
-export const JOIN_EARLY_MINUTES = 15;
-export const JOIN_LATE_MINUTES = 30;
+/**
+ * Who may join, and when (Mamoon, 29 Nov 2026). Mentor sessions are 30
+ * minutes: the room opens 10 minutes before the start, and the call ends for
+ * everyone 5 minutes after the scheduled end (the hard end). Live events keep
+ * the length the admin set and their 15-minute early opening, and end hard 5
+ * minutes after their end too. No token is issued after the hard end, and none
+ * is valid past it.
+ */
+export const SESSION_JOIN_EARLY_MINUTES = 10;
+export const EVENT_JOIN_EARLY_MINUTES = 15;
+export const CALL_HARD_END_MINUTES = 5;
+
+export const joinEarlyMinutes = (kind: "session" | "event"): number =>
+  kind === "session" ? SESSION_JOIN_EARLY_MINUTES : EVENT_JOIN_EARLY_MINUTES;

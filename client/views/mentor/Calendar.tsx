@@ -424,6 +424,8 @@ function WeekView({
                 const height = Math.min(mins * (ROW / 60) - 4, colH - top)
                 const width = 100 / e.lanes
                 const isPastOpen = e.kind === 'open' && e.end <= now
+                // A 30-minute session is too short for two lines: title and start time share one.
+                const short = mins < 45
                 return (
                   // The list item is a box-less wrapper, so the button keeps its role and its absolute position.
                   <div key={e.id} role="listitem" className="contents">
@@ -433,19 +435,32 @@ function WeekView({
                     onClick={() => onSelect(d)}
                     style={{ top, height, left: `calc(${e.lane * width}% + 3px)`, width: `calc(${width}% - 6px)` }}
                     className={cn(
-                      'absolute flex flex-col gap-px overflow-hidden rounded-lg px-2 py-1 text-left text-xs max-md:px-1',
+                      'absolute flex overflow-hidden rounded-lg px-2 text-left text-xs max-md:px-1',
+                      short ? 'flex-row items-center gap-1.5 py-0' : 'flex-col gap-px py-1',
                       e.kind === 'booked' && 'bg-ui-brand text-white',
                       e.kind === 'open' && 'border border-dashed border-ui-brand bg-ui-surface text-ui-brand-text',
                       e.kind === 'cancelled' && 'bg-ui-surface-2 text-ui-muted',
                       isPastOpen && 'opacity-55',
                     )}
                   >
-                    <strong className={cn('w-full truncate text-xs font-semibold max-md:text-[11px]', e.kind === 'cancelled' && 'line-through', e.kind === 'booked' && 'whitespace-normal leading-tight')}>
+                    {short && e.kind !== 'cancelled' && (
+                      <span className="shrink-0 text-[11px] tabular-nums opacity-85 max-md:hidden">{time(e.start)}</span>
+                    )}
+                    <strong
+                      className={cn(
+                        'min-w-0 truncate text-xs font-semibold max-md:text-[11px]',
+                        short ? 'flex-1' : 'w-full',
+                        e.kind === 'cancelled' && 'line-through',
+                        e.kind === 'booked' && !short && 'whitespace-normal leading-tight',
+                      )}
+                    >
                       {e.kind === 'cancelled' ? 'Cancelled' : e.title}
                     </strong>
-                    <span className="w-full truncate text-[11px] opacity-85 max-md:hidden">
-                      {e.kind === 'cancelled' ? e.title : e.kind === 'open' && isPastOpen ? 'Not booked' : `${time(e.start)} to ${time(e.end)}`}
-                    </span>
+                    {!short && (
+                      <span className="w-full truncate text-[11px] opacity-85 max-md:hidden">
+                        {e.kind === 'cancelled' ? e.title : e.kind === 'open' && isPastOpen ? 'Not booked' : `${time(e.start)} to ${time(e.end)}`}
+                      </span>
+                    )}
                   </button>
                   </div>
                 )

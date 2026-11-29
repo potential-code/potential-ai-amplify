@@ -5,7 +5,7 @@ import { mentorAvailabilitySlots, mentorSessions, users } from "../db/schema";
 import { AppError } from "../utils/app-error";
 import { sendMail } from "../mail/mailer";
 import { logger } from "../config/logger";
-import { notify, whenLabel } from "./notifications.service";
+import { notify, whenLabel, withLength } from "./notifications.service";
 import { checkBadgesSoon } from "./achievements.service";
 import { sessionLinkFor, type SessionLink } from "./sessionLinks";
 import { sessionBookingProvider } from "./video/config";
@@ -261,8 +261,8 @@ export async function bookSession(
   // response because the booking transaction already committed.
   void (async () => {
     try {
-      const smeSessionDate = formatDate(slot.startsAt, sme.timezone);
-      const mentorSessionDate = formatDate(slot.startsAt, mentor.timezone);
+      const smeSessionDate = withLength(formatDate(slot.startsAt, sme.timezone), slot.startsAt, slot.endsAt);
+      const mentorSessionDate = withLength(formatDate(slot.startsAt, mentor.timezone), slot.startsAt, slot.endsAt);
       const emailContext = {
         mentorName: mentor.fullName,
         smeName: sme.fullName,
@@ -332,6 +332,7 @@ export async function cancelSession(
       meetingLink: mentorSessions.meetingLink,
       slotId: mentorSessions.slotId,
       startsAt: mentorAvailabilitySlots.startsAt,
+      endsAt: mentorAvailabilitySlots.endsAt,
     })
     .from(mentorSessions)
     .innerJoin(
@@ -436,7 +437,7 @@ export async function cancelSession(
       template: "session-cancelled-mentor",
       context: {
         ...emailContext,
-        sessionDate: formatDate(row.startsAt, mentor.timezone),
+        sessionDate: withLength(formatDate(row.startsAt, mentor.timezone), row.startsAt, row.endsAt),
       },
     }).catch(console.error);
   } else {
@@ -447,7 +448,7 @@ export async function cancelSession(
       template: "session-cancelled-sme",
       context: {
         ...emailContext,
-        sessionDate: formatDate(row.startsAt, sme.timezone),
+        sessionDate: withLength(formatDate(row.startsAt, sme.timezone), row.startsAt, row.endsAt),
       },
     }).catch(console.error);
   }

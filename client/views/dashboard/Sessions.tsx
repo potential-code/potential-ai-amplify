@@ -166,7 +166,7 @@ function UpcomingCard({
       </div>
       <div className="flex items-center gap-2 border-t border-ui-line px-4 py-3 text-[13px] text-ui-muted sm:px-5">
         <Info className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        {isPlatformLink(session.linkKind) ? 'The call is here in AI Amplify, in your browser, with no Zoom app. It opens 15 minutes before the start. ' : session.meetingLink ? 'The meeting link opens in a new tab. ' : ''}If you cancel, {firstName(name)} is notified by email.
+        {isPlatformLink(session.linkKind) ? 'The call is here in AI Amplify, in your browser, with no Zoom app. It opens 10 minutes before the start. ' : session.meetingLink ? 'The meeting link opens in a new tab. ' : ''}If you cancel, {firstName(name)} is notified by email.
       </div>
     </Card>
   )

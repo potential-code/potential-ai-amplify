@@ -26,6 +26,7 @@ import { getMentorAvailability, bookSession } from '@/lib/api/sme'
 import type { Slot, SmeSession } from '@/lib/api/sme'
 import { Avatar, Button, Chip, EmptyState, Skeleton, btn } from '@/components/kit'
 import { cn } from '@/lib/utils'
+import { MENTOR_SLOT_MINUTES } from '../../../shared/mentorSlots'
 import { isPlatformLink, joinLinkProps } from '@/lib/video/joinLink'
 
 export interface BookingPanelMentor {
@@ -80,11 +81,12 @@ function fmtTime(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone }).format(new Date(iso))
 }
 
+/** The slot's real length: "30 min" (MENTOR_SLOT_MINUTES), or "1 hour" for a slot made before 30-minute sessions. */
 function fmtDuration(slot: Slot) {
   const mins = Math.round((new Date(slot.endsAt).getTime() - new Date(slot.startsAt).getTime()) / 60000)
-  if (!Number.isFinite(mins) || mins <= 0) return '1 hour'
+  if (!Number.isFinite(mins) || mins <= 0) return `${MENTOR_SLOT_MINUTES} min`
   if (mins % 60 === 0) return mins === 60 ? '1 hour' : `${mins / 60} hours`
-  return `${mins} minutes`
+  return `${mins} min`
 }
 
 function tzAbbr(timeZone: string) {
@@ -278,7 +280,7 @@ export function BookingPanel({ mentor, className }: { mentor: BookingPanelMentor
               {isPlatformLink(booked.session.linkKind) ? 'Open the call page' : 'Open meeting link'}
             </a>
           )}
-          {isPlatformLink(booked.session.linkKind) && <p className="text-[13px] text-ui-muted">The call is here in AI Amplify, in your browser, with no Zoom app. It opens 15 minutes before the start.</p>}
+          {isPlatformLink(booked.session.linkKind) && <p className="text-[13px] text-ui-muted">The call is here in AI Amplify, in your browser, with no Zoom app. It opens 10 minutes before the start.</p>}
           <div className="grid grid-cols-2 gap-2">
             <Link href="/dashboard/sessions" className={btn({ variant: 'secondary' })}>
               My sessions
@@ -436,7 +438,7 @@ export function BookingPanel({ mentor, className }: { mentor: BookingPanelMentor
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ui-muted">Duration</dt>
-              <dd className="font-semibold text-ui-text">{selectedSlot ? fmtDuration(selectedSlot) : '1 hour'}</dd>
+              <dd className="font-semibold text-ui-text">{selectedSlot ? fmtDuration(selectedSlot) : `${MENTOR_SLOT_MINUTES} min`}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt className="text-ui-muted">Cost</dt>
