@@ -62,11 +62,13 @@ Rules the server enforces:
   Request targets with dot segments, backslashes, `//` or encoded `.` `/` `\`
   are refused for keys, so the allowlist and Express always agree on the route.
 - **No price changes, no publishing.** An offer edit with a key (`PATCH
-  /api/admin/offers/:id`) may change the title, category and image only. Any
-  price field in the body (`price`, `priceLabel`, `priceBefore`, `pointsCost`)
-  or a `status` field (publishing a paid offer puts it on sale through Stripe
-  checkout; unpublishing takes it off), each matched by name whatever its
-  case, answers **403** before validation, and nothing is changed. The refusal
+  /api/admin/offers/:id`) may change the title, category, image and a partner
+  offer's wording only. Any price field in the body (`price`, `priceLabel`,
+  `priceBefore`, `pointsCost`), a `status` field (publishing a paid offer puts
+  it on sale through Stripe checkout; unpublishing takes it off) or a partner
+  offer's button link `ctaUrl` (set, the offer leaves the checkout and sends
+  learners to that site), each matched by name whatever its case, answers
+  **403** before validation, and nothing is changed. The refusal
   is in the audit log as a 403 row with the body it sent. Admin sessions are
   not affected. The same check sits on `POST /api/admin/offers` as a second
   line, though that route is out of a key's scope anyway.
@@ -120,7 +122,7 @@ the same change, or the tool gets a 403.**
 | --- | --- | --- |
 | `GET` | `/api/admin/offers` | All offers with redemption counts |
 | `GET` | `/api/offers/:id` | One offer |
-| `PATCH` | `/api/admin/offers/:id` | Title, category, image only; any price field or `status` (publish/unpublish) is a 403 |
+| `PATCH` | `/api/admin/offers/:id` | Title, category, image and partner-offer wording only; any price field, `status` (publish/unpublish) or `ctaUrl` (partner link) is a 403 |
 | `GET` | `/api/admin/announcements` | Past announcements (read only) |
 | `GET` | `/api/admin/announcements/audience` | Who an announcement would reach (read only) |
 | `POST` | `/api/admin/announcements/:id/archive` | Takes a banner down; sends nothing |

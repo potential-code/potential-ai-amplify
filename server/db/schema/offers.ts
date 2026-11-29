@@ -14,6 +14,15 @@ export const offers = pgTable("offers", {
   pointsCost: integer("points_cost").notNull().default(0),
   imageUrl: text("image_url"),
   status: text("status").notNull().default("published"), // 'published' | 'draft'
+  // Partner offers (e.g. ngb.ai) that send learners to the partner's site instead of the
+  // points checkout. All optional: older offers leave them empty and look as before.
+  provider: text("provider"), // shown as "by {provider}"
+  description: text("description"), // short paragraph under the title
+  included: text("included").array(), // "What you get" list; replaces the generated one
+  bestFor: text("best_for"),
+  trialLabel: text("trial_label"), // e.g. "1-month free trial"
+  ctaLabel: text("cta_label"), // button text, e.g. "Start free trial"
+  ctaUrl: text("cta_url"), // when set, the button opens this URL and the offer can't be redeemed with points
   createdAt: timestamp("created_at").notNull().default(sql`now()`),
   updatedAt: timestamp("updated_at").notNull().default(sql`now()`),
 });

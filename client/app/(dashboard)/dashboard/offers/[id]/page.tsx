@@ -3,10 +3,10 @@
 import { useParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Check, GraduationCap, Lock, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ExternalLink, GraduationCap, Lock, ShoppingBag } from 'lucide-react'
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout'
 import { Card, Chip, EmptyState, PageHeader, Skeleton, btn } from '@/components/kit'
-import { OfferArt, OfferCard, OfferPrice, pointsLabel } from '@/components/learner-grow/OfferCard'
+import { OfferArt, OfferCard, OfferPrice, isPartnerOffer, pointsLabel } from '@/components/learner-grow/OfferCard'
 import { fetchOffer, fetchOffers, type Offer } from '@/lib/api/offers'
 import { cn } from '@/lib/utils'
 
@@ -29,6 +29,15 @@ function Row({ label, value, strong }: { label: string; value: React.ReactNode; 
       <span className={cn('text-right font-semibold text-ui-text', strong && 'text-lg text-ui-brand-text')}>{value}</span>
     </div>
   )
+}
+
+/** "ai.potential.com" from a full URL, for "opens … in a new tab". */
+function hostOf(url: string) {
+  try {
+    return new URL(url).host
+  } catch {
+    return 'the partner site'
+  }
 }
 
 function amountToPay(offer: Offer) {
@@ -99,12 +108,15 @@ export default function OfferCartPage() {
     )
   }
 
-  const short = userPoints !== undefined ? offer.pointsCost - userPoints : 0
+  const partner = isPartnerOffer(offer)
+  const partnerHost = partner ? hostOf(offer.ctaUrl!) : ''
+  const short = !partner && userPoints !== undefined ? offer.pointsCost - userPoints : 0
   const locked = short > 0
   const isPaid = offer.price > 0
   const more = (list?.offers ?? []).filter((o) => o.id !== offer.id && o.category === offer.category).slice(0, 3)
 
-  const gets = [
+  // An offer's own "What's included" list wins over the generated one.
+  const gets = offer.included?.length ? offer.included : [
     offer.priceBefore
       ? `The member price of ${offer.priceLabel} instead of ${offer.priceBefore}`
       : `The member price: ${offer.priceLabel}`,
@@ -112,7 +124,11 @@ export default function OfferCartPage() {
       ? `Redeemed with ${pointsLabel(offer.pointsCost)} plus ${amountToPay(offer)} paid by card at checkout`
       : `Redeemed with ${pointsLabel(offer.pointsCost)}, no card needed at checkout`,
   ]
-  const steps = [
+  const steps = partner ? [
+    `Select "${offer.ctaLabel ?? 'Get started'}". ${partnerHost} opens in a new tab.`,
+    `Create your account on ${partnerHost}.`,
+    offer.trialLabel ? `Start your ${offer.trialLabel.toLowerCase()}.` : 'Follow the steps there to take up the offer.',
+  ] : [
     'Check your billing details at checkout. We fill them from your profile.',
     isPaid
       ? `Pay ${amountToPay(offer)} by card and place the order. ${pointsLabel(offer.pointsCost)} are deducted from your balance.`
@@ -131,7 +147,11 @@ export default function OfferCartPage() {
               <OfferArt offer={offer} className="aspect-[2/1] max-h-[380px]" iconClass="h-12 w-12" />
             </Card>
             <div className="flex flex-col gap-2.5">
-              <Chip className="self-start">{offer.category}</Chip>
+              <div className="flex flex-wrap items-center gap-2">
+                <Chip>{offer.category}</Chip>
+                {offer.trialLabel && <Chip tone="ok">{offer.trialLabel}</Chip>}
+                {offer.provider && <span className="text-sm text-ui-muted">by {offer.provider}</span>}
+              </div>
               <PageHeader
                 title={offer.title}
                 subtitle={
@@ -142,6 +162,12 @@ export default function OfferCartPage() {
                 }
                 className="mb-0"
               />
+              {offer.description && <p className="max-w-[68ch] text-[15px] leading-relaxed text-ui-text">{offer.description}</p>}
+              {offer.bestFor && (
+                <p className="max-w-[68ch] text-[15px] leading-relaxed text-ui-text">
+                  <span className="font-semibold">Best for:</span> {offer.bestFor}
+                </p>
+              )}
             </div>
 
             <section aria-labelledby="od-get">
@@ -157,7 +183,7 @@ export default function OfferCartPage() {
             </section>
 
             <section aria-labelledby="od-how">
-              <h2 id="od-how" className="mb-2.5 text-base font-semibold text-ui-text">How redeeming works</h2>
+              <h2 id="od-how" className="mb-2.5 text-base font-semibold text-ui-text">{partner ? 'How to get started' : 'How redeeming works'}</h2>
               <ol className="flex flex-col gap-3">
                 {steps.map((s, i) => (
                   <li key={s} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3 text-[15px] leading-normal text-ui-text">
@@ -176,6 +202,22 @@ export default function OfferCartPage() {
             className="flex flex-col gap-4 rounded-[14px] border border-ui-line bg-ui-surface p-5 shadow-ui xl:sticky xl:top-6"
           >
             <h2 id="od-sum" className="text-base font-semibold text-ui-text">Price breakdown</h2>
+            {partner ? (
+              <>
+                <div>
+                  {offer.priceBefore && <Row label="Original price" value={offer.priceBefore} />}
+                  <Row label="Member price" value={offer.priceLabel} strong />
+                  {offer.trialLabel && <Row label="Free trial" value={offer.trialLabel} />}
+                </div>
+                <a href={offer.ctaUrl!} target="_blank" rel="noopener noreferrer" className={cn(btn(), 'w-full')}>
+                  {offer.ctaLabel ?? 'Get started'}
+                  <ExternalLink className="h-4 w-4" aria-hidden />
+                  <span className="sr-only">(opens {partnerHost} in a new tab)</span>
+                </a>
+                <p className="-mt-1.5 text-center text-xs text-ui-muted">Opens {partnerHost} in a new tab. No points needed.</p>
+              </>
+            ) : (
+            <>
             <div>
               {offer.priceBefore && <Row label="Original price" value={offer.priceBefore} />}
               <Row label="Member price" value={offer.priceLabel} />
@@ -218,6 +260,8 @@ export default function OfferCartPage() {
                   {pointsLabel(offer.pointsCost)} are deducted when you place the order.
                 </p>
               </>
+            )}
+            </>
             )}
           </aside>
         </div>

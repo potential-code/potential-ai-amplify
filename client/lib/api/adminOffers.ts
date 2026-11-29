@@ -11,6 +11,14 @@ export interface AdminOffer {
   pointsCost: number
   imageUrl: string | null
   status: 'published' | 'draft'
+  // Partner offer fields (optional; null on older offers)
+  provider: string | null
+  description: string | null
+  included: string[] | null
+  bestFor: string | null
+  trialLabel: string | null
+  ctaLabel: string | null
+  ctaUrl: string | null      // set: the button opens this URL; no points checkout
   createdAt: string
   updatedAt: string
   redemptionCount: number  // total redemptions across all users
@@ -25,6 +33,13 @@ export interface CreateOfferDto {
   pointsCost: number
   imageUrl?: string
   status: 'published' | 'draft'
+  provider?: string | null
+  description?: string | null
+  included?: string[] | null
+  bestFor?: string | null
+  trialLabel?: string | null
+  ctaLabel?: string | null
+  ctaUrl?: string | null
 }
 
 export type UpdateOfferDto = Partial<CreateOfferDto>

@@ -3,6 +3,7 @@ import {
   OPERATOR_ROUTES,
   OPERATOR_EXCLUDED_ROUTES,
   operatorRouteAllowed,
+  partnerLinkFieldsIn,
   priceFieldsIn,
   statusFieldsIn,
   routeShape,
@@ -203,6 +204,19 @@ describe("status on offer edits (publish / unpublish)", () => {
     expect(statusFieldsIn(null)).toEqual([]);
     expect(statusFieldsIn("status")).toEqual([]);
     expect(statusFieldsIn([{ status: "published" }])).toEqual([]);
+  });
+});
+
+describe("partner link on offer edits", () => {
+  it("finds ctaUrl, whatever its case", () => {
+    expect(partnerLinkFieldsIn({ title: "x", ctaUrl: "https://example.com" })).toEqual(["ctaUrl"]);
+    expect(partnerLinkFieldsIn({ CTAURL: "", ctaurl: null })).toEqual(["CTAURL", "ctaurl"]);
+  });
+
+  it("finds none in the partner offer's wording or bodies that aren't objects", () => {
+    expect(partnerLinkFieldsIn({ provider: "ngb.ai", ctaLabel: "Start", description: "x", trialLabel: "y" })).toEqual([]);
+    expect(partnerLinkFieldsIn(null)).toEqual([]);
+    expect(partnerLinkFieldsIn([{ ctaUrl: "https://example.com" }])).toEqual([]);
   });
 });
 

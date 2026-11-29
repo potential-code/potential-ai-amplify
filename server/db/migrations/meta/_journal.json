@@ -309,6 +309,13 @@
       "when": 1795956708740,
       "tag": "0043_video_sdk",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795976262967,
+      "tag": "0044_offer_partner_fields",
+      "breakpoints": true
     }
   ]
 }

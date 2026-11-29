@@ -13,6 +13,14 @@ export interface Offer {
   pointsCost: number
   imageUrl: string | null
   status: 'published' | 'draft'
+  // Partner offer fields (optional; null on older offers)
+  provider: string | null
+  description: string | null
+  included: string[] | null
+  bestFor: string | null
+  trialLabel: string | null
+  ctaLabel: string | null
+  ctaUrl: string | null      // set: the button opens this URL; no points checkout
   createdAt: string
   updatedAt: string
   timesRedeemed: number  // how many times THIS user has redeemed this offer

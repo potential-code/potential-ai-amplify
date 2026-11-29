@@ -53,6 +53,9 @@ COPY --from=builder /app/server/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=builder /app/server/scripts/create-operator-user.mjs ./scripts/create-operator-user.mjs
 # CRM outbox health, read-only: node scripts/crm-outbox-status.mjs
 COPY --from=builder /app/server/scripts/crm-outbox-status.mjs ./scripts/crm-outbox-status.mjs
+# The ngb.ai partner offers, added if missing (previews unless --apply):
+#   node scripts/add-partner-offers.mjs [--apply]
+COPY --from=builder /app/server/scripts/add-partner-offers.mjs ./scripts/add-partner-offers.mjs
 # Entrypoint: gives the uploads volume to "node", drops to it, runs migrations
 # then starts the server. The app code stays root-owned (read-only to the app);
 # only /app/uploads is writable by it.

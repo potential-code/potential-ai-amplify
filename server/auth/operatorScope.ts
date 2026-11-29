@@ -22,8 +22,9 @@ import type { Request, Response, NextFunction } from "express";
 //     price is required), deleting one (its redemptions, the order and payment
 //     records, go with it), or any price field or the status on an offer edit
 //     (publishing a paid offer puts it on sale through Stripe; see
-//     refuseOperatorOfferChanges below; the route stays for title, category
-//     and image);
+//     refuseOperatorOfferChanges below; the same goes for a partner offer's
+//     button link, ctaUrl, which takes an offer off sale here; the route
+//     stays for title, category, image and the partner offer's wording);
 //   - create or change invite codes or organisations (join codes, sign-up
 //     links, partner invites, membership): Maya asks her Lead for these.
 //   - see a live invite code or organisation sign-up code: on AI Amplify the
@@ -237,6 +238,14 @@ const PRICE_FIELD = /price|pointscost/i;
  */
 const STATUS_FIELD = /status/i;
 
+/**
+ * A partner offer's button link (ctaUrl): set, the offer leaves the points and
+ * Stripe checkout and sends learners to that site instead; cleared, a partner
+ * offer goes on sale here. Like the status, that decides what is on sale, and
+ * the link is where learners are sent, so a key can't set or clear it.
+ */
+const PARTNER_LINK_FIELD = /ctaurl/i;
+
 const fieldsIn = (body: unknown, pattern: RegExp): string[] =>
   !body || typeof body !== "object" || Array.isArray(body) ? [] : Object.keys(body).filter((k) => pattern.test(k));
 
@@ -250,8 +259,13 @@ export function statusFieldsIn(body: unknown): string[] {
   return fieldsIn(body, STATUS_FIELD);
 }
 
+/** The partner-link fields present in a request body (empty for none, or a body that isn't an object). */
+export function partnerLinkFieldsIn(body: unknown): string[] {
+  return fieldsIn(body, PARTNER_LINK_FIELD);
+}
+
 /**
- * Refuses an offer create or edit that touches a price or the offer's status
+ * Refuses an offer create or edit that touches a price, the partner link or the offer's status
  * (publish / unpublish) when it comes with an operator key: Maya never changes
  * what a learner pays or whether an offer is on sale. 403, nothing changes,
  * and the audit log records the refusal with the fields tried. Admin sessions
@@ -261,13 +275,16 @@ export function refuseOperatorOfferChanges(req: Request, res: Response, next: Ne
   if (req.user?.via === "operator_key") {
     const prices = priceFieldsIn(req.body);
     const statuses = statusFieldsIn(req.body);
-    if (prices.length || statuses.length) {
-      const fields = [...prices, ...statuses];
-      const what = [prices.length ? "price fields" : "", statuses.length ? "status" : ""].filter(Boolean).join(" and ");
+    const links = partnerLinkFieldsIn(req.body);
+    if (prices.length || statuses.length || links.length) {
+      const fields = [...prices, ...statuses, ...links];
+      const what = [prices.length ? "price fields" : "", statuses.length ? "status" : "", links.length ? "partner link" : ""].filter(Boolean).join(" and ");
       console.warn(`[operator-scope] refused ${req.method} ${routeShape((req.originalUrl || req.url || "").split("?")[0]!)} for operator key "${req.user.keyLabel ?? ""}": ${what} (${fields.join(", ")})`);
       const message = prices.length
         ? "The operator key may not change prices. Ask an admin to change the price."
-        : "The operator key may not publish or unpublish an offer. Ask an admin to change its status.";
+        : statuses.length
+          ? "The operator key may not publish or unpublish an offer. Ask an admin to change its status."
+          : "The operator key may not change an offer's partner link. Ask an admin to change it.";
       res.status(403).json({ success: false, error: { message, code: "FORBIDDEN" } });
       return;
     }

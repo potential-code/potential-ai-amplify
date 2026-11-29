@@ -493,7 +493,7 @@ export default function CheckoutPage() {
     queryKey: ['payment-intent', id],
     queryFn: () => apiCreatePaymentIntent(id),
     // Only once we know the balance covers it: no request doomed to fail.
-    enabled: Boolean(offer && list) && !shortOfPoints,
+    enabled: Boolean(offer && list) && !shortOfPoints && !offer?.ctaUrl,
     // Don't retry: a failed PI creation means something is wrong
     retry: false,
     staleTime: Infinity,
@@ -507,6 +507,29 @@ export default function CheckoutPage() {
 
   const isLoading = offerLoading || listLoading || (Boolean(offer) && !shortOfPoints && intentLoading) || profileLoading
   const isError = offerError || intentError || shortOfPoints
+
+  if (offer?.ctaUrl) {
+    // Partner offers (e.g. ngb.ai) are taken up on the partner's site, not checked out here.
+    return (
+      <DashboardLayout>
+        <div className="flex flex-col gap-5">
+          <BackLink id={id} />
+          <Card>
+            <EmptyState
+              icon={ShoppingBag}
+              title="This offer is taken up on the partner's site"
+              body="There's no checkout for it here. Open the offer to continue."
+              action={
+                <Link href={`/dashboard/offers/${id}`} className={btn({ variant: 'secondary', size: 'sm' })}>
+                  Back to offer
+                </Link>
+              }
+            />
+          </Card>
+        </div>
+      </DashboardLayout>
+    )
+  }
 
   if (isLoading) return <CheckoutSkeleton id={id} />
 

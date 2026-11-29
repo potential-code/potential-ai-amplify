@@ -3,12 +3,13 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { ShoppingBag, Coins, Lock } from 'lucide-react'
+import { ArrowRight, ShoppingBag, Coins, Lock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { fetchOffers } from '@/lib/api/offers'
 import { filterOffers, filterOffersByIds } from './filterUtils'
 import { AssistantCardStrip, AssistantCardSkeleton } from './AssistantCardStrip'
 import { optimizedSrc } from '@/lib/images'
+import { isPartnerOffer } from '@/components/learner-grow/OfferCard'
 
 interface Props {
   topic?: string
@@ -38,7 +39,9 @@ export function OfferAssistantCards({ topic, ids, redeemableOnly, actionStatus }
   return (
     <AssistantCardStrip>
       {filtered.map((offer, i) => {
-        const canRedeem = userPoints >= offer.pointsCost
+        // A partner offer (e.g. ngb.ai) costs no points: its page links to the partner's site.
+        const partner = isPartnerOffer(offer)
+        const canRedeem = partner || userPoints >= offer.pointsCost
         const pointsShort = offer.pointsCost - userPoints
 
         return (
@@ -66,23 +69,30 @@ export function OfferAssistantCards({ topic, ids, redeemableOnly, actionStatus }
               <h4 className="font-semibold text-[14px] text-ui-text leading-snug line-clamp-2">
                 {offer.title}
               </h4>
-              <div className="flex items-center gap-1 text-[13px]">
-                <Coins className="w-3 h-3 text-ui-brand-text flex-shrink-0" />
-                <span className="font-semibold text-ui-brand-text">
-                  {offer.pointsCost.toLocaleString()} pts
-                </span>
-                {offer.priceLabel && (
-                  <span className="text-ui-muted">· {offer.priceLabel}</span>
-                )}
-              </div>
+              {partner ? (
+                <div className="flex items-center gap-1 text-[13px]">
+                  <span className="font-semibold text-ui-brand-text">{offer.priceLabel}</span>
+                  {offer.provider && <span className="truncate text-ui-muted">· by {offer.provider}</span>}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1 text-[13px]">
+                  <Coins className="w-3 h-3 text-ui-brand-text flex-shrink-0" />
+                  <span className="font-semibold text-ui-brand-text">
+                    {offer.pointsCost.toLocaleString()} pts
+                  </span>
+                  {offer.priceLabel && (
+                    <span className="text-ui-muted">· {offer.priceLabel}</span>
+                  )}
+                </div>
+              )}
 
               {canRedeem ? (
                 <button
                   onClick={() => router.push(`/dashboard/offers/${offer.id}`)}
                   className="mt-1 w-full inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-ui-brand hover:bg-ui-brand-hover text-white h-8 px-3 text-[13px] font-semibold transition-colors"
                 >
-                  <ShoppingBag className="w-3 h-3" />
-                  Redeem now
+                  {partner ? <ArrowRight className="w-3 h-3" /> : <ShoppingBag className="w-3 h-3" />}
+                  {partner ? 'View offer' : 'Redeem now'}
                 </button>
               ) : (
                 <div className="mt-1 w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-ui-line bg-ui-surface-2 text-ui-muted h-8 px-3 text-[13px] font-semibold cursor-default">

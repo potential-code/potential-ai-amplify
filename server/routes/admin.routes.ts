@@ -96,6 +96,9 @@ const OFFER_CATEGORIES = [
   "Training",
 ] as const;
 
+/** "" clears an optional text field; a field left out stays undefined, so a PATCH leaves it alone. */
+const blankToNull = (v: string | null | undefined) => (v === undefined ? undefined : v || null);
+
 /**
  * DTO for creating a new offer.
  * `imageUrl` accepts a full URL, a local path starting with `/`, or an empty string (coerced to undefined).
@@ -116,6 +119,23 @@ const createOfferDto = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
   status: z.enum(["published", "draft"]).default("published"),
+  // Partner offers (e.g. ngb.ai), optional. An empty string clears the field.
+  provider: z.string().max(100).trim().nullable().optional().transform(blankToNull),
+  description: z.string().max(2000).trim().nullable().optional().transform(blankToNull),
+  included: z.array(z.string().min(1).max(300).trim()).max(20).nullable().optional()
+    .transform((v) => (v === undefined ? undefined : v && v.length ? v : null)),
+  bestFor: z.string().max(500).trim().nullable().optional().transform(blankToNull),
+  trialLabel: z.string().max(100).trim().nullable().optional().transform(blankToNull),
+  ctaLabel: z.string().max(60).trim().nullable().optional().transform(blankToNull),
+  // Set: the offer's button opens this link and it can't be redeemed with points here.
+  ctaUrl: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine((val) => val === "" || (isHttpUrl(val) && z.string().url().safeParse(val).success), { message: "ctaUrl must be a full https:// URL" })
+    .nullable()
+    .optional()
+    .transform(blankToNull),
 });
 
 /** DTO for partially updating an existing offer — all fields optional. */

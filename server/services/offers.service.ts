@@ -26,7 +26,17 @@ export interface OfferWithCount extends Offer {
 export type CreateOfferDto = Pick<
   InsertOffer,
   "title" | "category" | "priceLabel" | "price" | "pointsCost" | "status"
-> & { imageUrl?: string; priceBefore?: string | null };
+> & {
+  imageUrl?: string;
+  priceBefore?: string | null;
+  provider?: string | null;
+  description?: string | null;
+  included?: string[] | null;
+  bestFor?: string | null;
+  trialLabel?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+};
 
 /** Payload used when partially updating an existing offer. */
 export type UpdateOfferDto = Partial<CreateOfferDto>;
@@ -146,6 +156,11 @@ export async function createPaymentIntent(
     throw new AppError("Offer not found", 404, "OFFER_NOT_FOUND");
   }
 
+  // Partner offers are taken up on the partner's site, not redeemed with points.
+  if (offer.ctaUrl) {
+    throw new AppError("This offer is taken up on the partner's site", 400, "EXTERNAL_OFFER");
+  }
+
   // Pre-check: verify the user exists and has enough points before touching Stripe.
   // Applies to both free and paid offers — an SME who can't afford an offer should be
   // blocked at the intent-creation stage, not only at order completion.
@@ -218,6 +233,11 @@ export async function completeOrder(
 
   if (!offer) {
     throw new AppError("Offer not found", 404, "OFFER_NOT_FOUND");
+  }
+
+  // Partner offers are taken up on the partner's site, not redeemed with points.
+  if (offer.ctaUrl) {
+    throw new AppError("This offer is taken up on the partner's site", 400, "EXTERNAL_OFFER");
   }
 
   // Change C: explicitly select only the fields we need (email + fullName for the

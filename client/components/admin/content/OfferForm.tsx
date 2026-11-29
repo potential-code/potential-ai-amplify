@@ -73,6 +73,13 @@ export interface OfferFormState {
   pointsCost: string
   imageUrl: string
   status: 'published' | 'draft'
+  provider: string
+  description: string
+  included: string // one item per line
+  bestFor: string
+  trialLabel: string
+  ctaLabel: string
+  ctaUrl: string
 }
 
 export function defaultOfferForm(offer?: AdminOffer): OfferFormState {
@@ -85,6 +92,13 @@ export function defaultOfferForm(offer?: AdminOffer): OfferFormState {
     pointsCost: offer ? String(offer.pointsCost) : '0',
     imageUrl: offer?.imageUrl ?? '',
     status: offer?.status ?? 'draft',
+    provider: offer?.provider ?? '',
+    description: offer?.description ?? '',
+    included: (offer?.included ?? []).join('\n'),
+    bestFor: offer?.bestFor ?? '',
+    trialLabel: offer?.trialLabel ?? '',
+    ctaLabel: offer?.ctaLabel ?? '',
+    ctaUrl: offer?.ctaUrl ?? '',
   }
 }
 
@@ -98,6 +112,14 @@ export function offerFormToDto(form: OfferFormState): CreateOfferDto {
     pointsCost: parseInt(form.pointsCost || '0', 10),
     imageUrl: form.imageUrl.trim() || undefined,
     status: form.status,
+    // "" / [] clear the field on the server.
+    provider: form.provider.trim(),
+    description: form.description.trim(),
+    included: form.included.split('\n').map((l) => l.trim()).filter(Boolean),
+    bestFor: form.bestFor.trim(),
+    trialLabel: form.trialLabel.trim(),
+    ctaLabel: form.ctaLabel.trim(),
+    ctaUrl: form.ctaUrl.trim(),
   }
 }
 
@@ -263,6 +285,33 @@ export function OfferForm({
           className={inputClass}
           placeholder="/images/offers/image.png or https://"
         />
+      </Field>
+      <p className={cn('border-t border-ui-line pt-3.5 text-sm font-semibold text-ui-text', inline ? 'md:col-span-4' : 'sm:col-span-2')}>
+        Partner offer (optional)
+        <span className="block text-xs font-normal text-ui-muted">
+          With a button link, learners go to the partner&apos;s site instead of redeeming with points.
+        </span>
+      </p>
+      <Field label="Provider" htmlFor={id('prov')} hint='Shown as "by …"'>
+        <input id={id('prov')} value={form.provider} onChange={(e) => set('provider', e.target.value)} className={inputClass} placeholder="e.g. ngb.ai" />
+      </Field>
+      <Field label="Free trial" htmlFor={id('trial')}>
+        <input id={id('trial')} value={form.trialLabel} onChange={(e) => set('trialLabel', e.target.value)} className={inputClass} placeholder="e.g. 1-month free trial" />
+      </Field>
+      <Field label="Button text" htmlFor={id('ctal')}>
+        <input id={id('ctal')} value={form.ctaLabel} onChange={(e) => set('ctaLabel', e.target.value)} className={inputClass} placeholder="e.g. Start free trial" />
+      </Field>
+      <Field label="Button link" htmlFor={id('ctau')}>
+        <input id={id('ctau')} type="url" value={form.ctaUrl} onChange={(e) => set('ctaUrl', e.target.value)} className={inputClass} placeholder="https://" />
+      </Field>
+      <Field label="Short description" htmlFor={id('desc')} className={inline ? span2 : 'sm:col-span-2'}>
+        <textarea id={id('desc')} rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} className={cn(inputClass, 'h-auto py-2')} />
+      </Field>
+      <Field label="What's included" htmlFor={id('incl')} hint="One item per line" className={inline ? span2 : 'sm:col-span-2'}>
+        <textarea id={id('incl')} rows={3} value={form.included} onChange={(e) => set('included', e.target.value)} className={cn(inputClass, 'h-auto py-2')} />
+      </Field>
+      <Field label="Best for" htmlFor={id('best')} className={inline ? 'md:col-span-4' : 'sm:col-span-2'}>
+        <input id={id('best')} value={form.bestFor} onChange={(e) => set('bestFor', e.target.value)} className={inputClass} />
       </Field>
     </div>
   )

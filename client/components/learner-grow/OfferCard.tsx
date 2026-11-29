@@ -2,7 +2,7 @@
 
 /** Offer card and shared offer helpers (Offers list + offer detail "More offers"). */
 import Link from 'next/link'
-import { Coins, Lock, ShoppingBag } from 'lucide-react'
+import { Coins, ExternalLink, Gift, Lock, ShoppingBag } from 'lucide-react'
 import type { Offer } from '@/lib/api/offers'
 import { Card, Chip, btn } from '@/components/kit'
 import { cn } from '@/lib/utils'
@@ -53,9 +53,15 @@ export function pointsLabel(n: number) {
   return `${n.toLocaleString()} ${n === 1 ? 'point' : 'points'}`
 }
 
+/** A partner offer (e.g. ngb.ai) sends learners to the partner's site instead of the points checkout. */
+export function isPartnerOffer(offer: Pick<Offer, 'ctaUrl'>) {
+  return Boolean(offer.ctaUrl)
+}
+
 export function OfferCard({ offer, userPoints }: { offer: Offer; userPoints: number | undefined }) {
   const href = `/dashboard/offers/${offer.id}`
-  const short = userPoints !== undefined ? offer.pointsCost - userPoints : 0
+  const partner = isPartnerOffer(offer)
+  const short = !partner && userPoints !== undefined ? offer.pointsCost - userPoints : 0
   const locked = short > 0
   return (
     <Card interactive className="flex flex-col overflow-hidden">
@@ -76,10 +82,25 @@ export function OfferCard({ offer, userPoints }: { offer: Offer; userPoints: num
             {offer.title}
           </Link>
         </h3>
+        {offer.provider && <p className="-mt-1 text-[13px] text-ui-muted">by {offer.provider}</p>}
         <OfferPrice offer={offer} />
       </div>
       <div className="flex items-center justify-between gap-2.5 border-t border-ui-line px-4 py-3">
-        {locked ? (
+        {partner ? (
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-ui-text">
+            {offer.trialLabel ? (
+              <>
+                <Gift className="h-4 w-4 shrink-0 text-ui-brand-text" strokeWidth={1.75} aria-hidden />
+                {offer.trialLabel}
+              </>
+            ) : (
+              <>
+                <ExternalLink className="h-4 w-4 shrink-0 text-ui-muted" strokeWidth={1.75} aria-hidden />
+                <span className="font-normal text-ui-muted">On the partner&apos;s site</span>
+              </>
+            )}
+          </span>
+        ) : locked ? (
           <span className="inline-flex min-w-0 items-center gap-1.5 text-[13px] text-ui-muted">
             <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
             <span>
@@ -94,10 +115,10 @@ export function OfferCard({ offer, userPoints }: { offer: Offer; userPoints: num
         )}
         <Link
           href={href}
-          aria-label={`${locked ? 'View' : 'Redeem'} ${offer.title}`}
+          aria-label={`${locked || partner ? 'View' : 'Redeem'} ${offer.title}`}
           className={cn(btn({ variant: 'secondary', size: 'sm' }), 'h-[34px] px-3.5')}
         >
-          {locked ? 'View' : 'Redeem'}
+          {locked || partner ? 'View' : 'Redeem'}
         </Link>
       </div>
     </Card>
