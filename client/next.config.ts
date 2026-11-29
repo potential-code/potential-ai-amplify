@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next'
 import { config as loadEnv } from 'dotenv'
 import path from 'path'
+import { CALL_PERMISSIONS_POLICY, callContentSecurityPolicy } from './lib/csp'
 
 loadEnv({ path: path.resolve(__dirname, '../.env'), override: false })
 
@@ -44,7 +45,7 @@ const config: NextConfig = {
   async headers() {
     return [
       // Signed-in areas and one-off links stay out of search results.
-      ...['/dashboard/:path*', '/dashboard', '/admin/:path*', '/admin', '/mentor/:path*', '/mentor', '/partner/:path*', '/partner', '/login', '/unsubscribe'].map((source) => ({
+      ...['/dashboard/:path*', '/dashboard', '/admin/:path*', '/admin', '/mentor/:path*', '/mentor', '/partner/:path*', '/partner', '/login', '/unsubscribe', '/session/:path*', '/live/:path*'].map((source) => ({
         source,
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       })),
@@ -70,6 +71,19 @@ const config: NextConfig = {
             : []),
         ],
       },
+      // The call pages only (Zoom Video SDK, views/video): screen sharing on
+      // top of the camera and microphone, and the call's own script policy
+      // (lib/csp.ts). Listed after the page rule so these headers win here.
+      // No COOP/COEP: the SDK works without SharedArrayBuffer (patchJsMedia +
+      // enforceMultipleVideos), and cross-origin isolation would break
+      // embeds and third-party images.
+      ...['/session/:path*', '/live/:path*'].map((source) => ({
+        source,
+        headers: [
+          { key: 'Permissions-Policy', value: CALL_PERMISSIONS_POLICY },
+          { key: 'Content-Security-Policy', value: callContentSecurityPolicy() },
+        ],
+      })),
     ]
   },
   env: {

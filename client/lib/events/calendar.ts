@@ -26,10 +26,11 @@ function details(e: LiveEvent): string {
   return [
     e.description?.trim(),
     e.meetingLink ? `Join: ${e.meetingLink}` : null,
-    e.format === 'zoom' && e.meetingLink ? 'This Zoom link is yours alone and records your attendance. Please don’t forward it.' : null,
+    e.joinInPlatform && e.meetingLink ? 'The event is in AI Amplify, in your browser: no Zoom app needed. Sign in to join; it opens 15 minutes before the start.' : null,
+    e.format === 'zoom' && !e.joinInPlatform && e.meetingLink ? 'This Zoom link is yours alone and records your attendance. Please don’t forward it.' : null,
     e.meetingId ? `Meeting ID: ${e.meetingId}` : null,
     e.passcode ? `Passcode: ${e.passcode}` : null,
-    'Events page: https://smeep.potential.com/dashboard/events',
+    'Events page: https://aiamplify.potential.org/dashboard/events',
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -45,7 +46,7 @@ export function buildIcs(e: LiveEvent): string {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${e.id}@smeep`,
+    `UID:${e.id}@aiamplify`,
     // Stable, so downloading again updates the entry instead of duplicating it.
     `DTSTAMP:${stamp(e.startsAt)}`,
     `DTSTART:${stamp(e.startsAt)}`,

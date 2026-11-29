@@ -47,6 +47,7 @@ import {
 } from '@/lib/api/mentorSessions'
 import { saveSessionNotes } from '@/lib/api/redesign'
 import { cn } from '@/lib/utils'
+import { isPlatformLink, joinLinkProps } from '@/lib/video/joinLink'
 
 type PastFilter = 'all' | 'needs' | 'completed' | 'cancelled'
 
@@ -353,11 +354,15 @@ function UpcomingCard({
         </div>
         <div className="col-span-full flex flex-wrap justify-end gap-2 max-sm:[&>*]:grow xl:col-span-1">
           {s.meetingLink ? (
-            <a href={s.meetingLink} target="_blank" rel="noopener noreferrer" className={btn()}>
+            <a {...joinLinkProps(s.meetingLink, s.linkKind)} className={btn()} title={isPlatformLink(s.linkKind) ? 'The call is here in AI Amplify, in your browser, with no Zoom app. It opens 15 minutes before the start.' : undefined}>
               <Video className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
-              Join
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-              <span className="sr-only">(opens in a new tab)</span>
+              {isPlatformLink(s.linkKind) ? 'Join the call' : 'Join'}
+              {!isPlatformLink(s.linkKind) && (
+                <>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  <span className="sr-only">(opens in a new tab)</span>
+                </>
+              )}
             </a>
           ) : (
             <Button disabled title="This session has no meeting link">
@@ -538,6 +543,8 @@ function PastTable({ rows, tz, onNotesSaved }: { rows: SessionWithDetails[]; tz:
               <td data-l="Meeting" className={cn('border-t border-ui-line px-5 py-3.5 align-middle text-ui-muted', cellLabel)}>
                 {s.status === 'cancelled' ? (
                   'No meeting held'
+                ) : isPlatformLink(s.linkKind) ? (
+                  'Video call in your browser'
                 ) : s.meetingLink ? (
                   <a href={s.meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-ui-brand-text hover:underline">
                     Meeting link

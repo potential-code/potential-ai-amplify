@@ -17,6 +17,7 @@ import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { optimizedSrc } from '@/lib/images'
 import { initialsAvatar } from '@/lib/initialsAvatar'
+import { joinLinkProps } from '@/lib/video/joinLink'
 
 // ── Calendar helpers (same logic as BookingModal) ──────────────────────────
 
@@ -627,9 +628,7 @@ export function MentorBookingWidget({ mentorName, respond, onRegisterCancel, onD
             </div>
             {confirmedSession.session.meetingLink && (
               <a
-                href={confirmedSession.session.meetingLink}
-                target="_blank"
-                rel="noreferrer"
+                {...joinLinkProps(confirmedSession.session.meetingLink, confirmedSession.session.linkKind)}
                 className="w-full mb-2 inline-flex items-center justify-center gap-1.5 py-2 rounded-[10px] bg-ui-brand text-white text-xs font-semibold hover:bg-ui-brand-hover transition-colors"
               >
                 <ExternalLink className="w-3 h-3" />

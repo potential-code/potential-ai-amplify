@@ -23,6 +23,7 @@ import { apiFetch } from '@/lib/api'
 import { getMentors, getSmeSessions, cancelSmeSession } from '@/lib/api/sme'
 import type { MentorUser, SmeSession } from '@/lib/api/sme'
 import { cn } from '@/lib/utils'
+import { isPlatformLink, joinLinkProps } from '@/lib/video/joinLink'
 
 type PastTab = 'completed' | 'cancelled'
 
@@ -99,11 +100,14 @@ function Meta({ session, timezone, pastLink }: { session: SmeSession; timezone: 
         </span>
       )}
       {session.meetingLink ? (
-        pastLink ? (
+        isPlatformLink(session.linkKind) ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Video className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden />
+            Video call in your browser
+          </span>
+        ) : pastLink ? (
           <a
-            href={session.meetingLink}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...joinLinkProps(session.meetingLink, session.linkKind)}
             className="inline-flex items-center gap-1.5 text-ui-muted underline-offset-2 hover:text-ui-text hover:underline"
           >
             <Video className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden />
@@ -153,21 +157,16 @@ function UpcomingCard({
             Cancel
           </Button>
           {session.meetingLink && (
-            <a
-              href={session.meetingLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(btn(), 'max-sm:flex-1')}
-            >
+            <a {...joinLinkProps(session.meetingLink, session.linkKind)} className={cn(btn(), 'max-sm:flex-1')} data-testid="link-join-session">
               <Video className="h-4 w-4" aria-hidden />
-              Join
+              {isPlatformLink(session.linkKind) ? 'Join the call' : 'Join'}
             </a>
           )}
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-ui-line px-4 py-3 text-[13px] text-ui-muted sm:px-5">
         <Info className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        {session.meetingLink ? 'The meeting link opens in a new tab. ' : ''}If you cancel, {firstName(name)} is notified by email.
+        {isPlatformLink(session.linkKind) ? 'The call is here in AI Amplify, in your browser, with no Zoom app. It opens 15 minutes before the start. ' : session.meetingLink ? 'The meeting link opens in a new tab. ' : ''}If you cancel, {firstName(name)} is notified by email.
       </div>
     </Card>
   )

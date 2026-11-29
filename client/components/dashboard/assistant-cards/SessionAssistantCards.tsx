@@ -8,6 +8,7 @@ import { getSmeSessions } from '@/lib/api/sme'
 import type { SmeSession } from '@/lib/api/sme'
 import { AssistantCardStrip, AssistantCardSkeleton } from './AssistantCardStrip'
 import { cn } from '@/lib/utils'
+import { joinLinkProps } from '@/lib/video/joinLink'
 
 function getInitials(name: string) {
   return name
@@ -144,9 +145,7 @@ export function SessionAssistantCards({ statusFilter, actionStatus }: Props) {
 
             {isUpcoming && session.meetingLink && (
               <a
-                href={session.meetingLink}
-                target="_blank"
-                rel="noreferrer"
+                {...joinLinkProps(session.meetingLink, session.linkKind)}
                 className="w-full inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-ui-brand hover:bg-ui-brand-hover text-white h-8 px-3 text-[13px] font-semibold transition-colors"
               >
                 <Video className="w-3 h-3" />

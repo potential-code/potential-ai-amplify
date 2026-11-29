@@ -25,6 +25,7 @@ import { apiBookEvent, apiCancelBooking, eventErrorMessage, fetchMyEvents, type 
 import { eventPhaseAt, isEventOver, OPENING_MINUTES, timeLabel, timeRange, untilLabel, useNow } from '@/lib/events/eventTime'
 import { downloadIcs, googleCalendarUrl } from '@/lib/events/calendar'
 import { cn } from '@/lib/utils'
+import { joinLinkProps } from '@/lib/video/joinLink'
 import { optimizedSrc } from '@/lib/images'
 import { RecordingLink } from '@/components/media/RecordingLink'
 
@@ -183,8 +184,8 @@ function PrimaryAction({
   const open = phase === 'opening' || phase === 'live'
   if (open && event.format !== 'in_person' && event.meetingLink) {
     return (
-      <a href={event.meetingLink} target="_blank" rel="noreferrer" className={b()}>
-        <ExternalLink className="h-4 w-4" aria-hidden />
+      <a {...joinLinkProps(event.meetingLink, event.joinInPlatform ? 'platform' : null)} className={b()} data-testid="link-join-event">
+        {event.joinInPlatform ? <Video className="h-4 w-4" aria-hidden /> : <ExternalLink className="h-4 w-4" aria-hidden />}
         {phase === 'live' ? 'Join now' : 'Join'}
       </a>
     )
@@ -266,6 +267,9 @@ function EventDetailModal({ event, now, onChange, onClose }: { event: LiveEvent;
                 <p className="text-sm text-ui-text">It&rsquo;s time. Join with the button below.</p>
               ) : (
                 <p className="text-sm text-ui-text">The Join button appears here {OPENING_MINUTES} minutes before the start. We&rsquo;ll remind you the day before and an hour before.</p>
+              )}
+              {event.joinInPlatform && (
+                <p className="text-[13px] text-ui-muted">The event is here in AI Amplify, in your browser, with no Zoom app. It opens {OPENING_MINUTES} minutes before the start.</p>
               )}
               {event.format === 'zoom' && event.meetingId && (
                 <p className="text-[13px] text-ui-muted">

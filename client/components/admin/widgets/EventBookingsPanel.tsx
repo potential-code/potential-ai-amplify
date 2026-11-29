@@ -7,7 +7,8 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Download, ExternalLink, Loader2, RefreshCw, Users, X } from 'lucide-react'
+import { Check, Copy, Download, ExternalLink, Loader2, RefreshCw, Users, Video, X } from 'lucide-react'
+import Link from 'next/link'
 import { toast } from 'sonner'
 import { btn, EmptyState, Skeleton } from '@/components/kit'
 import { IconButton, Pill } from '@/components/admin/ui'
@@ -26,6 +27,18 @@ const ZOOM_STATUS: Record<AdminLiveEvent['zoom']['status'], { label: string; ton
   failed: { label: 'Needs attention', tone: 'danger' },
   not_required: { label: 'Not Zoom', tone: 'neutral' },
 }
+
+const CALL_STATUS: Record<NonNullable<AdminLiveEvent['video']>['status'], { label: string; tone: 'ok' | 'neutral' | 'brand' | 'line' }> = {
+  scheduled: { label: 'Scheduled', tone: 'neutral' },
+  open: { label: 'Open to join', tone: 'brand' },
+  live: { label: 'Live now', tone: 'ok' },
+  ended: { label: 'Ended', tone: 'line' },
+  cancelled: { label: 'Cancelled', tone: 'line' },
+  not_in_platform: { label: 'Not in AI Amplify', tone: 'line' },
+}
+
+/** In UAE time, like the rest of the events admin. */
+const hhmm = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
 
 function CopyValue({ label, value }: { label: string; value: string }) {
   const [done, setDone] = useState(false)
@@ -107,7 +120,8 @@ export function EventBookingsPanel({
   }
 
   const zoomStatus = ZOOM_STATUS[event.zoom.status]
-  const read = !!event.zoom.attendanceSyncedAt
+  const inPlatform = event.format === 'zoom' && event.videoProvider === 'videosdk'
+  const read = inPlatform ? true : !!event.zoom.attendanceSyncedAt
   const [openedAt] = useState(() => Date.now())
   const ended = Date.parse(event.endsAt) < openedAt
 
@@ -125,7 +139,28 @@ export function EventBookingsPanel({
         <IconButton label="Close" icon={X} onClick={onClose} className="-mr-1.5" />
       </div>
 
-      {event.format === 'zoom' && (
+      {inPlatform && event.video && (
+        <section aria-label="Call in AI Amplify" className="flex flex-col gap-2.5 border-b border-ui-line px-[18px] py-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-ui-text">Call in AI Amplify</span>
+            <Pill tone={CALL_STATUS[event.video.status].tone} dot={event.video.status === 'live'}>
+              {CALL_STATUS[event.video.status].label}
+              {event.video.online > 0 ? ` · ${event.video.online} in the call` : ''}
+            </Pill>
+          </div>
+          {!ended && (
+            <Link href={`/live/${event.id}`} className={cn(btn({ size: 'sm' }), 'self-start')}>
+              <Video className="h-4 w-4" aria-hidden />
+              Join as host
+            </Link>
+          )}
+          <p className="text-xs leading-relaxed text-ui-muted">
+            Learners who booked join in their browser, with no Zoom app; admins join as host. Who joined comes from the call page and Zoom’s Video SDK events.
+          </p>
+        </section>
+      )}
+
+      {event.format === 'zoom' && !inPlatform && (
         <section aria-label="Zoom meeting" className="flex flex-col gap-2.5 border-b border-ui-line px-[18px] py-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-ui-text">Zoom meeting</span>
@@ -199,9 +234,16 @@ export function EventBookingsPanel({
                   <span className="block truncate text-sm font-medium text-ui-text">{b.fullName}</span>
                   <span className="block truncate text-xs text-ui-muted">{b.email}</span>
                 </span>
-                {b.attendedMinutes != null ? (
+                {inPlatform && b.joinedAt && (
+                  <span className="shrink-0 text-xs text-ui-muted">
+                    {b.online ? `Joined ${hhmm(b.joinedAt)} · in the call` : `${hhmm(b.joinedAt)}${b.leftAt ? `–${hhmm(b.leftAt)}` : ''}`}
+                  </span>
+                )}
+                {inPlatform && b.online ? (
+                  <Pill tone="brand" dot>{b.attendedMinutes ?? 0} min</Pill>
+                ) : b.attendedMinutes != null ? (
                   b.attendedMinutes > 0 ? <Pill tone="ok">{b.attendedMinutes} min</Pill> : <Pill tone="line">Didn’t join</Pill>
-                ) : event.format === 'zoom' && b.zoomStatus !== 'active' && !ended ? (
+                ) : event.format === 'zoom' && !inPlatform && b.zoomStatus !== 'active' && !ended ? (
                   <Pill tone="line" title="Zoom hasn’t issued this learner’s link yet">Link pending</Pill>
                 ) : null}
               </li>
@@ -210,7 +252,7 @@ export function EventBookingsPanel({
         )}
         {!!data?.guests.length && (
           <div className="border-t border-ui-line px-[18px] py-3">
-            <p className="text-xs font-semibold text-ui-muted">Also in the meeting, without booking</p>
+            <p className="text-xs font-semibold text-ui-muted">{inPlatform ? 'Also in the call, without booking' : 'Also in the meeting, without booking'}</p>
             <p className="mt-1 text-[13px] text-ui-text">{data.guests.map((g) => `${g.name} (${g.minutes} min)`).join(', ')}</p>
           </div>
         )}

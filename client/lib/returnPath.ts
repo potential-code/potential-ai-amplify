@@ -12,7 +12,13 @@
 export const NEXT_MAX_LENGTH = 2000
 
 /** The signed-in areas (the paths proxy.ts protects). */
-export const NEXT_AREAS = ['/dashboard', '/admin', '/mentor/dashboard', '/partner'] as const
+export const NEXT_AREAS = ['/dashboard', '/admin', '/mentor/dashboard', '/partner', '/session', '/live'] as const
+
+/**
+ * The call pages (/session/<id>, /live/<id>): shared by mentors, learners and
+ * admins (the API decides who may join), so any role may return there.
+ */
+const SHARED_AREAS = ['/session', '/live'] as const
 
 export type Role = 'sme' | 'mentor' | 'admin' | 'partner'
 
@@ -93,6 +99,7 @@ export function nextForRole(raw: unknown, role: Role): string | null {
   const path = safeNextPath(raw)
   if (!path) return null
   const pathname = new URL(path, BASE).pathname
+  if (SHARED_AREAS.some((area) => inArea(pathname, area))) return path
   return inArea(pathname, ROLE_AREA[role]) ? path : null
 }
 

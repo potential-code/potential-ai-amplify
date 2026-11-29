@@ -30,6 +30,8 @@ type Form = {
   start: string
   durationMinutes: number
   format: EventFormat
+  /** For a Zoom event: in AI Amplify (Video SDK) or a Zoom meeting (large webinars). */
+  videoProvider: 'videosdk' | 'meetings'
   meetingLink: string
   location: string
   recordingLink: string
@@ -45,6 +47,7 @@ const EMPTY: Form = {
   start: '17:00',
   durationMinutes: 60,
   format: 'zoom',
+  videoProvider: 'meetings',
   meetingLink: '',
   location: '',
   recordingLink: '',
@@ -62,8 +65,8 @@ function uaeParts(iso: string): { day: string; start: string } {
   return { day, start: start === '24:00' ? '00:00' : start }
 }
 
-function formFrom(e: AdminLiveEvent | null | undefined, zoomReady: boolean): Form {
-  if (!e) return { ...EMPTY, format: zoomReady ? 'zoom' : 'link' }
+function formFrom(e: AdminLiveEvent | null | undefined, zoomReady: boolean, defaultProvider: 'videosdk' | 'meetings' = 'meetings'): Form {
+  if (!e) return { ...EMPTY, format: zoomReady || defaultProvider === 'videosdk' ? 'zoom' : 'link', videoProvider: defaultProvider }
   return {
     title: e.title,
     description: e.description ?? '',
@@ -71,6 +74,7 @@ function formFrom(e: AdminLiveEvent | null | undefined, zoomReady: boolean): For
     ...uaeParts(e.startsAt),
     durationMinutes: e.durationMinutes,
     format: e.format,
+    videoProvider: e.videoProvider === 'videosdk' ? 'videosdk' : e.format === 'zoom' ? 'meetings' : defaultProvider,
     meetingLink: e.meetingLink ?? '',
     location: e.location ?? '',
     recordingLink: e.recordingLink ?? '',
@@ -89,7 +93,9 @@ const TYPES = ['Webinar', 'Workshop', 'Panel', 'Masterclass', 'Other']
 export function LiveEventDialog({ open, initial, onClose, onSave, className }: Props) {
   const { data: zoomInfo } = useQuery({ queryKey: ['admin', 'zoom-info'], queryFn: fetchZoomInfo, staleTime: 5 * 60_000 })
   const zoomReady = zoomInfo?.configured ?? true
-  const [form, setForm] = useState<Form>(() => formFrom(initial, zoomReady))
+  const videoSdkReady = zoomInfo?.videoSdk ?? false
+  const defaultProvider = zoomInfo?.defaultProvider ?? 'meetings'
+  const [form, setForm] = useState<Form>(() => formFrom(initial, zoomReady, defaultProvider))
   const [saving, setSaving] = useState(false)
   const [mediaPicker, setMediaPicker] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -101,7 +107,7 @@ export function LiveEventDialog({ open, initial, onClose, onSave, className }: P
 
   useEffect(() => {
     if (open) {
-      setForm(formFrom(initial, zoomReady))
+      setForm(formFrom(initial, zoomReady, defaultProvider))
       setFieldErrors({})
     }
     // zoomReady only picks the default for a new event; don't reset an open form when it loads.
@@ -139,6 +145,7 @@ export function LiveEventDialog({ open, initial, onClose, onSave, className }: P
         startsAt: `${form.day}T${form.start}:00+04:00`,
         durationMinutes: form.durationMinutes,
         format: form.format,
+        ...(form.format === 'zoom' ? { videoProvider: form.videoProvider } : {}),
         meetingLink: form.format === 'link' ? form.meetingLink.trim() || null : null,
         location: form.format === 'in_person' ? form.location.trim() || null : null,
         recordingLink: form.recordingLink.trim() || null,
@@ -148,7 +155,7 @@ export function LiveEventDialog({ open, initial, onClose, onSave, className }: P
     } catch (err: unknown) {
       const e = err as { error?: { code?: string; message?: string; errors?: Record<string, string[]> } }
       if (e?.error?.code === 'LOCATION_REQUIRED') setFieldErrors({ location: e.error.message ?? 'Add where it takes place' })
-      else if (e?.error?.code === 'ZOOM_NOT_CONFIGURED') setFieldErrors({ format: e.error.message ?? 'Zoom isn’t connected' })
+      else if (e?.error?.code === 'ZOOM_NOT_CONFIGURED' || e?.error?.code === 'VIDEO_NOT_CONFIGURED') setFieldErrors({ format: e.error.message ?? 'Zoom isn’t connected' })
       else if (e?.error?.code === 'VALIDATION_ERROR') {
         const mapped: Record<string, string> = {}
         for (const [key, msgs] of Object.entries(e.error.errors ?? {})) {
@@ -274,13 +281,40 @@ export function LiveEventDialog({ open, initial, onClose, onSave, className }: P
                 value={form.format}
                 onChange={(v) => { set('format', v); clearFieldError('format'); clearFieldError('location') }}
                 options={[
-                  { value: 'zoom', label: 'Zoom meeting', icon: Video },
+                  { value: 'zoom', label: 'Zoom', icon: Video },
                   { value: 'link', label: 'Other link', icon: Link2 },
                   { value: 'in_person', label: 'In person', icon: MapPin },
                 ]}
               />
               {fieldErrors.format && <p className="text-[13px] text-ui-danger" role="alert">{fieldErrors.format}</p>}
               {form.format === 'zoom' && (
+                <div role="radiogroup" aria-label="Where it happens" className="mt-1 grid gap-2 sm:grid-cols-2">
+                  {([
+                    { value: 'videosdk', title: 'In AI Amplify', body: 'In the browser, no Zoom app or Zoom account.', ready: videoSdkReady, off: 'Needs ZOOM_VIDEO_SDK_KEY and ZOOM_VIDEO_SDK_SECRET on the server.' },
+                    { value: 'meetings', title: 'Zoom meeting', body: 'For large webinars: everyone gets their own Zoom link.', ready: zoomReady, off: 'Zoom isn’t connected on this server.' },
+                  ] as const).map((o) => {
+                    const on = form.videoProvider === o.value
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        disabled={!o.ready && !on}
+                        onClick={() => { set('videoProvider', o.value); clearFieldError('format') }}
+                        className={cn(
+                          'flex flex-col items-start gap-0.5 rounded-[10px] border px-3 py-2 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                          on ? 'border-ui-brand bg-ui-brand-soft' : 'border-ui-line bg-ui-surface hover:bg-ui-surface-2',
+                        )}
+                      >
+                        <span className="text-[13px] font-semibold text-ui-text">{o.title}</span>
+                        <span className="text-xs text-ui-muted">{o.ready ? o.body : o.off}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              {form.format === 'zoom' && form.videoProvider === 'meetings' && (
                 <p className={cn('flex items-start gap-2 rounded-[10px] px-3 py-2 text-[13px]', zoomReady ? 'bg-ui-surface-2 text-ui-muted' : 'bg-ui-danger-soft text-ui-danger')}>
                   <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                   {!zoomReady

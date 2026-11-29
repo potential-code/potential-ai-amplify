@@ -3,7 +3,9 @@ import { apiFetch } from '@/lib/api'
 export interface SessionWithDetails {
   id: string
   status: string
+  /** Where to join: the call page in AI Amplify (linkKind 'platform', same tab) or the mentor's own link. */
   meetingLink: string | null
+  linkKind?: 'platform' | 'fallback' | 'none'
   slot: { startsAt: string; endsAt: string }
   smeUser: {
     /** Present once the server returns mentee ids (needed for mentee notes). */

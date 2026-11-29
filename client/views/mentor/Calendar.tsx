@@ -10,6 +10,7 @@ import { browserTz, tzAbbr } from '@/components/mentor/mentorKit'
 import { getMentorSessionsList, type SessionsData } from '@/lib/api/mentorSessions'
 import { getMyAvailability, type AvailabilityData } from '@/lib/api/mentorAvailability'
 import { cn } from '@/lib/utils'
+import { joinLinkProps } from '@/lib/video/joinLink'
 
 // ---------------------------------------------------------------------------
 // Helpers (browser local time, same as the availability grid)
@@ -54,6 +55,7 @@ type Ev = {
   title: string
   status?: string
   meetingLink?: string | null
+  linkKind?: string | null
 }
 
 type Placed = Ev & { lane: number; lanes: number }
@@ -124,6 +126,7 @@ export default function MentorCalendar() {
         title: s.smeUser.fullName,
         status: s.status,
         meetingLink: s.meetingLink,
+        linkKind: s.linkKind ?? null,
       })
     }
     for (const sl of [...(availability?.upcoming ?? []), ...(availability?.past ?? [])]) {
@@ -263,7 +266,7 @@ export default function MentorCalendar() {
                         </span>
                       </span>
                       {joinable && (
-                        <a href={e.meetingLink!} target="_blank" rel="noopener noreferrer" className={cn(btn({ size: 'sm' }), 'self-center')}>
+                        <a {...joinLinkProps(e.meetingLink!, e.linkKind)} className={cn(btn({ size: 'sm' }), 'self-center')}>
                           <Video className="h-4 w-4" strokeWidth={1.75} aria-hidden />
                           Join
                         </a>

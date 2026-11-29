@@ -18,10 +18,15 @@ export interface Slot {
   isAvailable: boolean
 }
 
+/** platform: the call page in AI Amplify (Zoom Video SDK), same tab; fallback: the mentor's own link. */
+export type SessionLinkKind = 'platform' | 'fallback' | 'none'
+
 export interface SmeSession {
   id: string
   status: 'confirmed' | 'cancelled' | 'completed'
+  /** Where to join: the call page in AI Amplify (linkKind 'platform', same tab) or the mentor's own link. */
   meetingLink: string | null
+  linkKind?: SessionLinkKind
   slot: { startsAt: string; endsAt: string }
   mentorUser: { fullName: string; email: string; avatarUrl: string | null }
 }

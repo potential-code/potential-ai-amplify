@@ -32,6 +32,7 @@ import { useNarrow } from '@/lib/useNarrow'
 import { AnnouncementBanner } from '@/components/dashboard/AnnouncementBanner'
 import { CopilotKit } from '@copilotkit/react-core/v2'
 import { LearningPathPanel } from '@/components/both/LearningPathPanel'
+import { isPlatformLink, joinLinkProps } from '@/lib/video/joinLink'
 import { useCopilotTokenReady, getCopilotHeaders } from '@/components/dashboard/copilotConfig'
 import { handOffToAnna } from '@/lib/askAnnaPending'
 
@@ -657,8 +658,8 @@ function ComingUpCard({
                 </span>
                 <span className="mt-1 flex gap-3 text-[13px] font-semibold">
                   {s.meetingLink && (
-                    <a href={s.meetingLink} target="_blank" rel="noreferrer" className="text-ui-brand-text hover:underline">
-                      Join
+                    <a {...joinLinkProps(s.meetingLink, s.linkKind)} className="text-ui-brand-text hover:underline">
+                      {isPlatformLink(s.linkKind) ? 'Join the call' : 'Join'}
                     </a>
                   )}
                   <button
@@ -695,7 +696,7 @@ function ComingUpCard({
                   {e.description && <span className="line-clamp-2 text-[13px] leading-snug text-ui-muted">{e.description}</span>}
                   <span className="mt-1 flex gap-3 text-[13px] font-semibold">
                     {e.booked && open && e.meetingLink && (
-                      <a href={e.meetingLink} target="_blank" rel="noreferrer" className="text-ui-brand-text hover:underline">
+                      <a {...joinLinkProps(e.meetingLink, e.joinInPlatform ? 'platform' : null)} className="text-ui-brand-text hover:underline">
                         Join now
                       </a>
                     )}

@@ -10,6 +10,7 @@ import { AssistantCardStrip, AssistantCardSkeleton } from './AssistantCardStrip'
 import { isEventPast, filterEventsByIds } from './filterUtils'
 import { optimizedSrc } from '@/lib/images'
 import { RecordingLink } from '@/components/media/RecordingLink'
+import { joinLinkProps } from '@/lib/video/joinLink'
 
 function parseDate(d: string) {
   const [year = '', monthNum = '', dayRaw = ''] = d.split('-')
@@ -115,9 +116,7 @@ export function EventAssistantCards({ statusFilter, topic, ids, actionStatus }: 
               )}
               {canJoin && (
                 <a
-                  href={event.meetingLink!}
-                  target="_blank"
-                  rel="noreferrer"
+                  {...joinLinkProps(event.meetingLink!, event.joinInPlatform ? 'platform' : null)}
                   className="mt-1 w-full inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-ui-brand hover:bg-ui-brand-hover text-white h-8 px-3 text-[13px] font-semibold transition-colors"
                 >
                   <ExternalLink className="w-3 h-3" />

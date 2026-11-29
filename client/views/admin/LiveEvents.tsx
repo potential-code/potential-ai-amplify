@@ -133,7 +133,7 @@ export default function LiveEventsAdmin() {
       const saved = editing ? await apiUpdateEvent(editing.id, data) : await apiCreateEvent(data)
       if (editing) replace(saved)
       else setEvents((cur) => [saved, ...cur])
-      if (saved.format === 'zoom' && saved.zoom.status === 'failed') {
+      if (saved.format === 'zoom' && saved.videoProvider !== 'videosdk' && saved.zoom.status === 'failed') {
         toast.warning('Event saved, but Zoom didn’t answer', { description: saved.zoom.error ?? 'AI Amplify will try again shortly.' })
       } else {
         toast.success(editing ? 'Event updated' : 'Event created')
@@ -341,12 +341,18 @@ export default function LiveEventsAdmin() {
                           </td>
                           <td>
                             <span className="flex gap-1">
-                              {e.format === 'zoom' ? (
+                              {e.format === 'zoom' && e.videoProvider === 'videosdk' ? (
+                                <LinkDot
+                                  on
+                                  icon={Video}
+                                  label={`In AI Amplify (browser, no Zoom app)${e.video ? `: ${e.video.status === 'live' ? `live, ${e.video.online} in the call` : e.video.status}` : ''}`}
+                                />
+                              ) : e.format === 'zoom' ? (
                                 <LinkDot
                                   on={e.zoom.status === 'active'}
                                   warn={e.zoom.status === 'failed'}
                                   icon={Video}
-                                  label={e.zoom.status === 'active' ? 'Zoom meeting ready' : e.zoom.status === 'failed' ? `Zoom needs attention: ${e.zoom.error ?? ''}` : 'Zoom meeting being set up'}
+                                  label={e.zoom.status === 'active' ? 'Zoom meeting ready (large webinar)' : e.zoom.status === 'failed' ? `Zoom needs attention: ${e.zoom.error ?? ''}` : 'Zoom meeting being set up'}
                                 />
                               ) : e.format === 'in_person' ? (
                                 <LinkDot on icon={MapPin} label={`In person: ${e.location ?? ''}`} />
@@ -359,7 +365,13 @@ export default function LiveEventsAdmin() {
                           <td className="tabular-nums">
                             <button type="button" onClick={() => openBookings(e)} className="text-left hover:underline" aria-label={`${e.bookings} booked for ${e.title}. Show bookings`}>
                               <span className="font-semibold text-ui-text">{e.bookings}</span>
-                              {e.zoom.attendanceSyncedAt && <span className="block text-xs text-ui-muted">{e.attended} came</span>}
+                              {e.videoProvider === 'videosdk' && e.video ? (
+                                <span className="block text-xs text-ui-muted">
+                                  {e.video.online > 0 ? `${e.video.online} in the call` : e.video.joined > 0 ? `${e.video.joined} joined` : 'In AI Amplify'}
+                                </span>
+                              ) : (
+                                e.zoom.attendanceSyncedAt && <span className="block text-xs text-ui-muted">{e.attended} came</span>
+                              )}
                             </button>
                           </td>
                           <td>

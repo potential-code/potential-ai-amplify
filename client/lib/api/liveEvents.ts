@@ -20,6 +20,8 @@ export type LiveEvent = {
   recordingLink: string | null
   coverImage: string | null
   status: 'draft' | 'published'
+  /** videosdk: in AI Amplify (the call page /live/<id>); meetings: a Zoom meeting; null: not on Zoom. */
+  videoProvider?: 'videosdk' | 'meetings' | null
   /** From Zoom: the host started / ended the meeting. */
   startedAt: string | null
   endedAt: string | null
@@ -28,6 +30,8 @@ export type LiveEvent = {
   bookedAt?: string | null
   bookings?: number
   joinPending?: boolean
+  /** Booked, and the event is held in AI Amplify: meetingLink is its call page (same tab). */
+  joinInPlatform?: boolean
   meetingId?: string | null
   passcode?: string | null
 }
@@ -38,6 +42,8 @@ export type AdminLiveEvent = LiveEvent & {
   durationMinutes: number
   bookings: number
   attended: number
+  /** In-platform events: the call's status and who is in it. */
+  video: { status: 'scheduled' | 'open' | 'live' | 'ended' | 'cancelled' | 'not_in_platform'; joined: number; online: number; startedAt: string | null; endedAt: string | null } | null
   zoom: {
     status: 'not_required' | 'pending' | 'active' | 'failed'
     error: string | null
@@ -61,6 +67,8 @@ export type EventInput = {
   recordingLink?: string | null
   coverImage?: string | null
   status?: 'draft' | 'published'
+  /** For format 'zoom': in AI Amplify (Video SDK) or a Zoom meeting (large webinars). */
+  videoProvider?: 'videosdk' | 'meetings'
 }
 
 export type EventBooking = {
@@ -71,6 +79,10 @@ export type EventBooking = {
   bookedAt: string
   zoomStatus: string
   attendedMinutes: number | null
+  /** In-platform events: when she joined and left the call, and whether she's in it now. */
+  joinedAt?: string | null
+  leftAt?: string | null
+  online?: boolean
 }
 
 const BASE = `/api/live-events`
@@ -105,7 +117,7 @@ export const apiBookEvent = (id: string) => apiFetch<LiveEvent>(`/${id}/rsvp`, {
 export const apiCancelBooking = (id: string) => apiFetch<LiveEvent>(`/${id}/rsvp`, { method: 'DELETE' })
 
 export const fetchAdminEvents = () => apiFetch<AdminLiveEvent[]>('/admin')
-export const fetchZoomInfo = () => apiFetch<{ configured: boolean; mock: boolean }>('/admin/zoom')
+export const fetchZoomInfo = () => apiFetch<{ configured: boolean; mock: boolean; videoSdk?: boolean; defaultProvider?: 'videosdk' | 'meetings' }>('/admin/zoom')
 export const apiCreateEvent = (data: EventInput) => apiFetch<AdminLiveEvent>('/', { method: 'POST', body: JSON.stringify(data) })
 export const apiUpdateEvent = (id: string, data: Partial<EventInput>) =>
   apiFetch<AdminLiveEvent>(`/${id}`, { method: 'PATCH', body: JSON.stringify(data) })

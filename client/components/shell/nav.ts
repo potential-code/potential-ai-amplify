@@ -24,6 +24,7 @@ import {
   Trophy,
   UserCheck,
   Users,
+  Video,
   Megaphone,
   ShieldAlert,
   Languages,
@@ -168,6 +169,7 @@ export const SHELL_CONFIG: Record<ShellRole, ShellConfig> = {
         items: [
           { label: 'Course Creation', href: '/admin/courses', icon: BookOpenCheck },
           { label: 'Live Events', href: '/admin/live-events', icon: CalendarDays },
+          { label: 'Mentor Sessions', href: '/admin/mentor-sessions', icon: Video },
           { label: 'Offers', href: '/admin/offers', icon: Tag },
           { label: 'Media Library', href: '/admin/media', icon: ImageIcon },
         ],
