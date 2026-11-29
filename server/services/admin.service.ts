@@ -294,7 +294,7 @@ export async function approveMentorApplication(id: string): Promise<void> {
 
   await sendMail({
     to: mentor.email,
-    subject: "Your AI Amplify Mentor Application Has Been Approved",
+    subject: "Your AI Amplify mentor application has been approved",
     template: "mentor-approval",
     context: {
       mentorName: mentor.name,

@@ -246,13 +246,13 @@ export async function bookSession(
       await Promise.all([
         sendMail({
           to: sme.email,
-          subject: "Session confirmed!",
+          subject: "Your AI Amplify session is confirmed",
           template: "session-booked-sme",
           context: { ...emailContext, sessionDate: smeSessionDate },
         }),
         sendMail({
           to: mentor.email,
-          subject: "New session booked",
+          subject: "New AI Amplify session booked",
           template: "session-booked-mentor",
           context: { ...emailContext, sessionDate: mentorSessionDate },
         }),
@@ -406,7 +406,7 @@ export async function cancelSession(
     // SME cancelled — notify the mentor
     sendMail({
       to: mentor.email,
-      subject: "Session cancelled",
+      subject: "Your AI Amplify session was cancelled",
       template: "session-cancelled-mentor",
       context: {
         ...emailContext,
@@ -417,7 +417,7 @@ export async function cancelSession(
     // Mentor cancelled — notify the SME
     sendMail({
       to: sme.email,
-      subject: "Session cancelled",
+      subject: "Your AI Amplify session was cancelled",
       template: "session-cancelled-sme",
       context: {
         ...emailContext,

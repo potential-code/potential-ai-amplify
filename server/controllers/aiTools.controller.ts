@@ -59,7 +59,7 @@ export async function generatePdf(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const [account] = await db.select({ email: users.email }).from(users).where(eq(users.id, req.user!.userId));
+  const [account] = await db.select({ email: users.email, fullName: users.fullName }).from(users).where(eq(users.id, req.user!.userId));
   if (!account) {
     res.status(401).json({ error: 'unauthorized' });
     return;
@@ -79,7 +79,7 @@ export async function generatePdf(req: Request, res: Response): Promise<void> {
       to: emailAddress,
       subject: `Your ${label} — AI Amplify Business Assistant`,
       template: 'business-document',
-      context: { documentTypeName: label, title: docTitle },
+      context: { name: account.fullName.trim().split(/\s+/)[0] || null, documentTypeName: label, title: docTitle },
       attachments: [
         {
           filename: `${documentType}.pdf`,

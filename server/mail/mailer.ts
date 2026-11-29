@@ -1,23 +1,8 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import handlebars from "handlebars";
-import { readFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import { BRAND } from "./brand";
+import { renderMail } from "./render";
 
-// import.meta.url cannot be used here: esbuild bundles everything into a single
-// dist/index.mjs, so import.meta.url always resolves to the bundle file rather
-// than the original source file location. process.cwd() is reliable because the
-// server's start script always runs from the server/ directory.
-/** Directory where all .hbs email templates live. */
-const TEMPLATES_DIR = path.resolve(process.cwd(), "mail", "templates");
-
-// Register the shared layout partial once at module load time.
-// readFileSync is intentional here — this runs once at startup, not per-request.
-const layoutSource = readFileSync(
-  path.join(TEMPLATES_DIR, "partials", "layout.hbs"),
-  "utf-8",
-);
-handlebars.registerPartial("layout", layoutSource);
+export { htmlToText, renderMail } from "./render";
 
 /**
  * Parameters for sending a templated email.
@@ -100,42 +85,6 @@ function getTransporter(): Promise<Transporter> {
 }
 
 /**
- * Loads a Handlebars template from disk, compiles it, and returns the
- * rendered HTML string.
- *
- * @param templateName - The template filename without the .hbs extension.
- *                       Must contain only alphanumeric characters, hyphens,
- *                       or underscores to prevent path-traversal attacks.
- * @param context - Data to interpolate into the template.
- * @throws If the template name is invalid or the template file cannot be read.
- */
-async function renderTemplate(
-  templateName: string,
-  context: Record<string, unknown>,
-): Promise<string> {
-  // Guard against path-traversal: only allow safe filename characters.
-  if (!/^[a-zA-Z0-9_-]+$/.test(templateName)) {
-    throw new Error(`Invalid template name: "${templateName}"`);
-  }
-
-  const templatePath = path.join(TEMPLATES_DIR, `${templateName}.hbs`);
-
-  let source: string;
-  try {
-    source = await readFile(templatePath, "utf-8");
-  } catch {
-    throw new Error(
-      `Email template "${templateName}" not found at ${templatePath}. ` +
-        `Ensure server/mail/templates/${templateName}.hbs exists.`,
-    );
-  }
-
-  const compiled = handlebars.compile(source);
-  const siteUrl = process.env["FRONTEND_URL"] ?? "http://localhost:3000";
-  return compiled({ siteUrl, ...context });
-}
-
-/**
  * Sends a templated email.
  *
  * Loads the Handlebars template identified by `options.template`, renders it
@@ -155,32 +104,22 @@ export async function sendMail(options: SendMailOptions): Promise<void> {
     );
   }
 
-  const html = await renderTemplate(template, context);
+  const { html, text } = await renderMail(template, context, subject);
   const transporter = await getTransporter();
 
   // Inboxes show the sender's name rather than the bare address. FROM_EMAIL may
-  // already carry one ("Name <addr>"); otherwise FROM_NAME, default "AI Amplify".
+  // already carry one ("Name <addr>"); otherwise FROM_NAME, default the brand.
   const from = fromEmail.includes("<")
     ? fromEmail
-    : { name: process.env["FROM_NAME"]?.trim() || "AI Amplify", address: fromEmail.trim() };
+    : { name: process.env["FROM_NAME"]?.trim() || BRAND.name, address: fromEmail.trim() };
 
   await transporter.sendMail({
     from,
     to,
     subject,
     html,
-    // Plain-text fallback for clients that prefer text/plain: drop the <head>
-    // and <style> blocks (their CSS is not readable text), then the tags.
-    text: html
-      .replace(/<(head|style)[\s\S]*?<\/\1>/gi, "")
-      .replace(/<[^>]+>/g, "")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&mdash;/g, "—")
-      .replace(/&copy;/g, "©")
-      .replace(/&amp;/g, "&")
-      .replace(/^[ \t]+|[ \t]+$/gm, "")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
+    // Plain-text part, matching the HTML (links written out).
+    text,
     ...(options.attachments?.length ? { attachments: options.attachments } : {}),
   });
 }
