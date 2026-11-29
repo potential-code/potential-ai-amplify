@@ -152,7 +152,8 @@ function DeviceToggle({ on, label, onClick, icon }: { on: boolean; label: string
       onClick={onClick}
       aria-label={label}
       aria-pressed={!on}
-      className={cn('grid h-10 w-10 place-items-center rounded-full transition-colors', on ? 'bg-ui-surface-2 text-ui-text' : 'bg-ui-danger text-white')}
+      // The preview is on the dark palette, where the danger colour is light: dark text (6.8:1), not white.
+      className={cn('grid h-11 w-11 place-items-center rounded-full transition-colors', on ? 'bg-ui-surface-2 text-ui-text' : 'bg-ui-danger text-ui-bg')}
     >
       {icon}
     </button>

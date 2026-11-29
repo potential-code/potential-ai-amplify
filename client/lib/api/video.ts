@@ -16,10 +16,12 @@ export interface CallContext {
   startsAt: string
   endsAt: string
   opensAt: string
-  /** The same as hardEndsAt: no token is issued after it. */
   closesAt: string
-  /** The call ends for everyone at this time (the scheduled end + 5 minutes). Tokens expire by then. */
-  hardEndsAt: string
+  /**
+   * When the call ends for everyone (a session: 5 minutes after `endsAt`).
+   * Optional until the server sends it; lib/video/timing.ts falls back.
+   */
+  hardEndsAt?: string | null
   state: CallState
   provider: 'videosdk' | 'meetings' | 'link' | null
   role: CallRole
@@ -77,5 +79,18 @@ export function sendCallBeacon(kind: CallKind, id: string, type: 'joined' | 'hea
     keepalive: true,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type }),
+  }).catch(() => {})
+}
+
+export type CallDiagStage = 'init_start' | 'init_ok' | 'join_start' | 'join_ok' | 'failed' | 'timeout'
+
+/** Best effort: which join step stalled or failed on this device (SDK error code, no personal data). */
+export function sendCallDiag(kind: CallKind, id: string, stage: CallDiagStage, code?: string, detail?: string): void {
+  void fetch(`${base(kind, id)}/diag`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ stage, ...(code ? { code: code.slice(0, 60) } : {}), ...(detail ? { detail: detail.slice(0, 200) } : {}) }),
   }).catch(() => {})
 }

@@ -106,16 +106,21 @@ export interface EngineParams {
   onJoined: () => void
   onEnded: () => void
   onFailed: (detail: unknown) => void
+  /** Reports join steps for diagnostics (init, join, timeout, failure). */
+  onStage?: (stage: 'init_start' | 'init_ok' | 'join_start' | 'join_ok' | 'failed' | 'timeout', code?: string, detail?: string) => void
   /** The mock engine only: who else is "in" the call. */
   mockPeers?: string[]
+  /** The mock engine only: this page is the host (may end the call for everyone). */
+  mockHost?: boolean
 }
 
 /** Maps an SDK failure to what the error screen explains. */
-export type JoinErrorKind = 'permission' | 'network' | 'unsupported' | 'token' | 'ended' | 'unknown'
+export type JoinErrorKind = 'permission' | 'network' | 'unsupported' | 'token' | 'ended' | 'timeout' | 'unknown'
 
 export function joinErrorKind(err: unknown): JoinErrorKind {
   const e = (err ?? {}) as { type?: string; reason?: string; errorCode?: number; name?: string; message?: string }
   const text = `${e.type ?? ''} ${e.reason ?? ''} ${e.name ?? ''} ${e.message ?? ''}`.toLowerCase()
+  if (text.includes('join_timeout')) return 'timeout'
   if (e.errorCode === 4004 || text.includes('session has ended')) return 'ended'
   if (e.errorCode === 200 || e.errorCode === 3004 || text.includes('token') || text.includes('signature') || text.includes('passcode')) return 'token'
   if (text.includes('notallowed') || text.includes('permission') || text.includes('denied')) return 'permission'

@@ -22,6 +22,24 @@ import type { CallEngine, CallNotice, CallPeer, CallStatus, DeviceLists, EngineP
  */
 
 export type ZoomClient = ReturnType<typeof ZoomVideo.createClient>
+
+/** A stalled SDK step must never leave the page on "Connecting" forever. */
+const INIT_TIMEOUT_MS = 20_000
+const JOIN_TIMEOUT_MS = 25_000
+function within<T>(p: Promise<T>, ms: number, step: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`join_timeout:${step}`)), ms)
+    p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
+  })
+}
+function errCode(err: unknown): string {
+  const e = (err ?? {}) as { errorCode?: number; type?: string; reason?: string; message?: string }
+  return String(e.errorCode ?? e.type ?? (e.message ?? '').split(':')[0] ?? 'unknown').slice(0, 60)
+}
+function errDetail(err: unknown): string {
+  const e = (err ?? {}) as { reason?: string; message?: string }
+  return String(e.reason ?? e.message ?? '').slice(0, 200)
+}
 export type ZoomStream = ReturnType<ZoomClient['getMediaStream']>
 
 let teardown: Promise<void> = Promise.resolve()
@@ -35,10 +53,17 @@ async function ensureCloudRecording(c: ZoomClient, stopped: () => boolean): Prom
     if (stopped()) return
     const recording = c.getRecordingClient()
     if (String(recording.getCloudRecordingStatus()) === 'Recording') return
-    if (!recording.canStartRecording()) return
+    if (!recording.canStartRecording()) {
+      console.error('[call] cloud recording is not enabled for this session (Zoom account setting or plan)')
+      return
+    }
     try {
       const result = await recording.startCloudRecording()
-      if (!(result instanceof Error)) return
+      if (!(result instanceof Error)) {
+        console.info('[call] cloud recording started from the host\'s page')
+        return
+      }
+      console.error(`[call] cloud recording could not start (attempt ${attempt}):`, result)
     } catch (err) {
       console.error(`[call] cloud recording could not start (attempt ${attempt}):`, err)
     }
@@ -81,9 +106,9 @@ export function useZoomCall(params: EngineParams): CallEngine {
   const [aspects, setAspects] = useState<Record<string, number>>({})
   const [isHostNow, setIsHostNow] = useState(false)
 
-  const callbacks = useRef({ onJoined: params.onJoined, onEnded: params.onEnded, onFailed: params.onFailed })
+  const callbacks = useRef({ onJoined: params.onJoined, onEnded: params.onEnded, onFailed: params.onFailed, onStage: params.onStage })
   useEffect(() => {
-    callbacks.current = { onJoined: params.onJoined, onEnded: params.onEnded, onFailed: params.onFailed }
+    callbacks.current = { onJoined: params.onJoined, onEnded: params.onEnded, onFailed: params.onFailed, onStage: params.onStage }
   })
   const endedRef = useRef(false)
 
@@ -131,8 +156,16 @@ export function useZoomCall(params: EngineParams): CallEngine {
       else if (p.state === ConnectionState.Connected) setStatus('connected')
       else if (p.state === ConnectionState.Closed && joined) end()
     }
-    const onShare = (p: { state: 'Active' | 'Inactive'; userId: number }) => setRemoteShareId(p.state === 'Active' ? p.userId : null)
+    // Two events announce a share: `active-share-change` (Zoom's older canvas
+    // rendering) and `peer-share-state-change` (documented with attachShareView,
+    // which this screen uses). Both are honoured and logged, so a share that
+    // never appears can be traced from the console (FYA f4a5dbb7).
+    const onShare = (p: { state: 'Active' | 'Inactive'; userId: number }) => {
+      console.info('[call] active-share-change', p)
+      setRemoteShareId(p.state === 'Active' ? p.userId : null)
+    }
     const onPeerShare = (p: { action: string; userId: number }) => {
+      console.info('[call] peer-share-state-change', p)
       if (p.action === 'Start') setRemoteShareId(p.userId)
       else if (p.action === 'Stop') setRemoteShareId((current) => (current === p.userId ? null : current))
     }
@@ -175,14 +208,22 @@ export function useZoomCall(params: EngineParams): CallEngine {
       try {
         // No COOP/COEP by default (next.config.ts): without SharedArrayBuffer,
         // patchJsMedia and enforceMultipleVideos are Zoom's documented path.
-        await c.init('en-US', 'Global', {
-          patchJsMedia: true,
-          leaveOnPageUnload: true,
-          stayAwake: true,
-          ...(multi && !crossOriginIsolatedNow() ? { enforceMultipleVideos: true } : {}),
-        })
+        callbacks.current.onStage?.('init_start')
+        await within(
+          c.init('en-US', 'Global', {
+            patchJsMedia: true,
+            leaveOnPageUnload: true,
+            stayAwake: true,
+            ...(multi && !crossOriginIsolatedNow() ? { enforceMultipleVideos: true } : {}),
+          }),
+          INIT_TIMEOUT_MS,
+          'init',
+        )
+        callbacks.current.onStage?.('init_ok')
         if (cancelled) return
-        await c.join(topic, token, userName, passcode)
+        callbacks.current.onStage?.('join_start')
+        await within(c.join(topic, token, userName, passcode), JOIN_TIMEOUT_MS, 'join')
+        callbacks.current.onStage?.('join_ok')
         joined = true
         if (cancelled) return
         const s = c.getMediaStream()
@@ -216,6 +257,8 @@ export function useZoomCall(params: EngineParams): CallEngine {
       } catch (err) {
         if (cancelled) return
         console.error('[call] could not join the video session:', err)
+        const timedOut = errDetail(err).startsWith('join_timeout')
+        callbacks.current.onStage?.(timedOut ? 'timeout' : 'failed', errCode(err), errDetail(err))
         callbacks.current.onFailed(err)
       }
     })()
@@ -226,7 +269,7 @@ export function useZoomCall(params: EngineParams): CallEngine {
       // A leaked session keeps the camera and microphone on and keeps billing
       // participant-minutes: always leave and destroy.
       teardown = (async () => {
-        await attempt.catch(() => {})
+        await Promise.race([attempt.catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
         const c = client
         if (!c) return
         listen(c, false)
@@ -300,6 +343,7 @@ export function useZoomCall(params: EngineParams): CallEngine {
           setSharing(false)
         } else if (target) {
           await s.startShareScreen(target)
+          console.info('[call] screen share started into a', target.tagName.toLowerCase())
           setSharing(true)
         }
         setNotice(null)
@@ -310,6 +354,7 @@ export function useZoomCall(params: EngineParams): CallEngine {
         const code = (err as { errorCode?: number })?.errorCode
         const refused = code === 6200 || code === 6201 || /cancel|den(y|ied)|permission/i.test(reason)
         setNotice(refused ? 'shareBlocked' : 'share')
+        console.warn('[call] screen share failed:', err)
         setSharing(false)
       }
     },
@@ -385,6 +430,7 @@ export function useZoomCall(params: EngineParams): CallEngine {
         }
         el = v
         into.appendChild(v as unknown as Node)
+        console.info('[call] showing the shared screen of', userId)
       })
       .catch((err: unknown) => console.warn('[call] could not show the shared screen:', err))
     return () => {

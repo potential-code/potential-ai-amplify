@@ -23,6 +23,7 @@ export const callEn = {
   inBrowser: 'In {brand}, in your browser. No Zoom app needed.',
   recorded: 'This call is recorded',
   recordedBody: 'This call is recorded. Joining means the recording includes you.',
+  notRecorded: 'Not recorded',
   // Lobby states
   readyTitle: 'Your call is open',
   readyBodyHost: 'When you’re ready, check your camera and microphone, then join. {name} can join at any time.',
@@ -32,10 +33,10 @@ export const callEn = {
   hostNotYet: '{name} hasn’t joined yet. You can still go in and wait there.',
   continue: 'Check my camera and microphone',
   tooEarlyTitle: 'It’s a little early',
-  tooEarlyBody: 'The call opens 15 minutes before it starts, at {time}.',
+  tooEarlyBody: 'The call opens a few minutes before it starts, at {time}.',
   opensIn: 'Opens in',
   endedTitle: 'This call has finished',
-  endedBody: 'The call closed 30 minutes after its end time.',
+  endedBody: 'The call closed shortly after its end time.',
   cancelledTitle: 'This session was cancelled',
   cancelledBody: 'It won’t take place. You can book another time from your dashboard.',
   elsewhereTitle: 'This session isn’t held in {brand}',
@@ -54,6 +55,7 @@ export const callEn = {
   errorBody: 'Please try again. If it keeps happening, try another browser.',
   tryAgain: 'Try again',
   joinFailed: {
+    timeout: 'The call is taking too long to connect. Check your connection, then try again. On an iPhone, make sure Safari is up to date.',
     permission: 'Your browser blocked the camera or microphone. Allow them for this site (the icon next to the address), then try again.',
     network: 'We couldn’t reach the call. Check your connection (a work or school network may block video calls), then try again.',
     unsupported: 'This browser can’t join calls. Use the latest Chrome, Edge, Firefox or Safari.',
@@ -116,7 +118,9 @@ export const callEn = {
   stopSharing: 'Stop sharing',
   timeLeft: '{time} left',
   timeUp: 'Time’s up',
+  lastMinutes: '5 minutes left. The call ends for everyone at {time}.',
   people: '{n} in the call',
+  peopleShort: 'People',
   controls: 'Call controls',
   mic: 'Mic',
   camera: 'Camera',
@@ -138,6 +142,8 @@ export const callEn = {
   postTitle: 'You’ve left the call',
   postBody: 'You can rejoin while the call is open.',
   rejoin: 'Rejoin',
+  postTimeUpTitle: 'The session’s time is up',
+  postTimeUpBody: 'The call ended for everyone at its end time.',
   support: 'Joining as {brand} support. Everyone in the call can see you.',
 } as const
 

@@ -67,9 +67,10 @@ export function CallRoom({ kind, id }: { kind: CallKind; id: string }) {
   const [prefs, setPrefs] = useState<JoinPrefs | null>(null)
   const [joining, setJoining] = useState(false)
   const [joinError, setJoinError] = useState<string | null>(null)
+  const [endedBy, setEndedBy] = useState<'time' | null>(null)
   const requestId = useRef(0)
 
-  // ?lang=, else the account's language, when the call screens have words for it (AI Amplify: English).
+  // ?lang=, else the account's language, when the call screens have words for it (this platform: English).
   const wanted = q === 'ar' || q === 'en' ? q : (context?.language ?? 'en')
   const lang: Locale = callLocales.includes(wanted) ? wanted : 'en'
   const t = callT(lang)
@@ -125,8 +126,9 @@ export function CallRoom({ kind, id }: { kind: CallKind; id: string }) {
     }
   }
 
-  const closed = useCallback(() => {
+  const closed = useCallback((reason?: 'time') => {
     setToken(null)
+    setEndedBy(reason ?? null)
     setPhase('post_call')
     void refresh()
   }, [refresh])
@@ -167,7 +169,7 @@ export function CallRoom({ kind, id }: { kind: CallKind; id: string }) {
   if (phase === 'post_call') {
     return (
       <CallShell t={t} lang={lang} context={context}>
-        <PostCallCard t={t} context={context} onRejoin={context.state === 'open' ? () => setPhase('lobby') : undefined} />
+        <PostCallCard t={t} context={context} timeUp={endedBy === 'time'} onRejoin={context.state === 'open' && endedBy !== 'time' ? () => setPhase('lobby') : undefined} />
       </CallShell>
     )
   }

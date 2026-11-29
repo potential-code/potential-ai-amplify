@@ -1,12 +1,12 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-import Link from 'next/link'
 import { AlertTriangle, ArrowLeft, CalendarClock, CircleDot, Clock, Loader2, Lock, Video, VideoOff, WifiOff } from 'lucide-react'
 import { Button, Card, btn } from '@/components/kit'
 import { fill } from '@/lib/video/copy'
 import { cn } from '@/lib/utils'
 import { callBrand } from '@/lib/video/brand'
+import { isolate } from '@/lib/video/bidi'
 import type { CallContext } from '@/lib/api/video'
 import type { Locale } from '@/lib/video/copy'
 import type { CallT } from './i18n'
@@ -14,6 +14,10 @@ import type { CallT } from './i18n'
 /**
  * The frame and the cards around a call (FYA's Lobby.tsx, in this platform's
  * own theme: the kit and the ui-* tokens; brand bits from lib/video/brand.ts).
+ *
+ * Every way out is a full page load (<a>, not next/link; FYA 17f211c5): the
+ * call pages run under their own headers (camera, microphone and the Zoom
+ * script policy allowed), and the dashboards must get their stricter ones back.
  */
 
 export function formatWhen(iso: string, lang: Locale): string {
@@ -25,10 +29,10 @@ export function CallShell({ t, lang, context, children }: { t: CallT; lang: Loca
   return (
     <div dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang} className="flex min-h-svh flex-col bg-ui-bg text-ui-text">
       <header className="flex items-center gap-3 border-b border-ui-line bg-ui-surface px-4 py-3 sm:px-6">
-        <Link href={back} className={cn(btn({ variant: 'ghost', size: 'sm' }), 'gap-1.5')}>
+        <a href={back} className={cn(btn({ variant: 'ghost', size: 'sm' }), 'min-h-11 gap-1.5')} data-testid="link-back">
           <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden />
           <span className="max-sm:sr-only">{t.back}</span>
-        </Link>
+        </a>
         <img src={callBrand.logo.src} alt={callBrand.logo.alt} className="h-6 w-auto dark:brightness-0 dark:invert" />
         {context && (
           <div className="ms-auto min-w-0 text-end">
@@ -36,7 +40,7 @@ export function CallShell({ t, lang, context, children }: { t: CallT; lang: Loca
               {context.kind === 'session' ? t.pageTitleSession : context.title}
             </p>
             <p className="truncate text-xs text-ui-muted" dir="auto">
-              {context.kind === 'session' && context.otherName ? fill(t.with, { name: context.otherName }) : formatWhen(context.startsAt, lang)}
+              {context.kind === 'session' && context.otherName ? fill(t.with, { name: isolate(context.otherName) }) : formatWhen(context.startsAt, lang)}
             </p>
           </div>
         )}
@@ -44,6 +48,13 @@ export function CallShell({ t, lang, context, children }: { t: CallT; lang: Loca
       <main id="main-content" className="flex flex-1 items-start justify-center px-4 py-8 sm:items-center sm:py-12">
         {children}
       </main>
+      {/* Recorded or not, from the server (the admin switch); nothing is promised until the call has loaded. */}
+      {context && (
+        <p className={cn('flex items-center justify-center gap-1.5 pb-4 text-xs', context.recorded ? 'font-medium text-ui-danger' : 'text-ui-muted')} data-testid="shell-recorded">
+          {context.recorded ? <CircleDot className="h-3.5 w-3.5" aria-hidden /> : <Lock className="h-3.5 w-3.5" aria-hidden />}
+          {context.recorded ? t.recorded : t.notRecorded}
+        </p>
+      )}
     </div>
   )
 }
@@ -123,7 +134,7 @@ export function ErrorCard({ t, status, code, onRetry, back }: { t: CallT; status
     <StateCard testId="card-call-error" tone="danger" icon={kind === 'offline' ? <WifiOff className="h-6 w-6" /> : kind === 'forbidden' ? <Lock className="h-6 w-6" /> : <AlertTriangle className="h-6 w-6" />} title={title} body={<p>{body}{code && kind === 'error' ? ` (${code})` : ''}</p>}>
       <div className="flex flex-wrap gap-2">
         {kind !== 'forbidden' && kind !== 'notFound' && <Button onClick={onRetry}>{t.tryAgain}</Button>}
-        <Link href={back} className={btn({ variant: 'secondary' })}>{t.goToDashboard}</Link>
+        <a href={back} className={btn({ variant: 'secondary' })}>{t.goToDashboard}</a>
       </div>
       {kind !== 'notFound' && <HelpList t={t} />}
     </StateCard>
@@ -172,13 +183,13 @@ export function ClosedCard({ t, context }: { t: CallT; context: CallContext }) {
   const m = map[context.state as keyof typeof map] ?? map.ended
   return (
     <StateCard testId={`card-${context.state}`} icon={m.icon} title={m.title} body={<p>{m.body}</p>}>
-      <Link href={context.backPath} className={btn({ variant: 'secondary' })}>{t.goToDashboard}</Link>
+      <a href={context.backPath} className={btn({ variant: 'secondary' })}>{t.goToDashboard}</a>
     </StateCard>
   )
 }
 
 export function ReadyCard({ t, context, onContinue }: { t: CallT; context: CallContext; onContinue: () => void }) {
-  const name = context.otherName ?? ''
+  const name = isolate(context.otherName)
   const body =
     context.kind === 'event' ? t.readyBodyEvent : context.role === 'host' ? fill(t.readyBodyHost, { name }) : fill(t.readyBodyGuest, { name })
   return (
@@ -201,12 +212,18 @@ export function ReadyCard({ t, context, onContinue }: { t: CallT; context: CallC
   )
 }
 
-export function PostCallCard({ t, context, onRejoin }: { t: CallT; context: CallContext; onRejoin?: () => void }) {
+/** After the call. `timeUp`: the call ended for everyone at its hard end (lib/video/timing.ts). */
+export function PostCallCard({ t, context, timeUp, onRejoin }: { t: CallT; context: CallContext; timeUp?: boolean; onRejoin?: () => void }) {
   return (
-    <StateCard testId="card-post-call" icon={<Video className="h-6 w-6" />} title={t.postTitle} body={onRejoin ? <p>{t.postBody}</p> : undefined}>
+    <StateCard
+      testId={timeUp ? 'card-post-call-time-up' : 'card-post-call'}
+      icon={timeUp ? <Clock className="h-6 w-6" /> : <Video className="h-6 w-6" />}
+      title={timeUp ? t.postTimeUpTitle : t.postTitle}
+      body={timeUp ? <p>{t.postTimeUpBody}</p> : onRejoin ? <p>{t.postBody}</p> : undefined}
+    >
       <div className="flex flex-wrap gap-2">
         {onRejoin && <Button onClick={onRejoin}>{t.rejoin}</Button>}
-        <Link href={context.backPath} className={btn({ variant: 'secondary' })}>{t.goToDashboard}</Link>
+        <a href={context.backPath} className={btn({ variant: 'secondary' })}>{t.goToDashboard}</a>
       </div>
     </StateCard>
   )

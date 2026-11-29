@@ -1,9 +1,9 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { InCall } from './InCall'
 import { joinErrorKind, type CallEngine, type EngineParams, type JoinErrorKind } from '@/lib/video/callEngine'
-import { sendCallBeacon, type CallContext, type CallKind, type CallToken } from '@/lib/api/video'
+import { sendCallBeacon, sendCallDiag, type CallContext, type CallKind, type CallToken } from '@/lib/api/video'
 import type { Locale } from '@/lib/video/copy'
 import type { CallT } from './i18n'
 
@@ -17,7 +17,8 @@ export interface CallScreenProps {
   context: CallContext
   token: CallToken
   prefs: EngineParams['prefs']
-  onClosed: () => void
+  /** `time`: the page left because the call's time was up (its hard end). */
+  onClosed: (reason?: 'time') => void
   onFailed: (kind: JoinErrorKind) => void
 }
 
@@ -30,6 +31,10 @@ export interface CallScreenProps {
  */
 export function CallScreen({ useEngine, ...p }: CallScreenProps & { useEngine: (params: EngineParams) => CallEngine }) {
   const { kind, context, token } = p
+  const timeUp = useRef(false)
+  const onHardEnd = useCallback(() => {
+    timeUp.current = true
+  }, [])
   const engine = useEngine({
     token: token.token,
     topic: token.topic,
@@ -40,12 +45,14 @@ export function CallScreen({ useEngine, ...p }: CallScreenProps & { useEngine: (
     multi: context.kind === 'event',
     ensureRecording: token.recorded && token.role === 'host',
     mockPeers: context.otherName ? [context.otherName] : undefined,
+    mockHost: token.role === 'host',
     onJoined: () => sendCallBeacon(kind, context.id, 'joined'),
     onEnded: () => {
       sendCallBeacon(kind, context.id, 'left')
-      p.onClosed()
+      p.onClosed(timeUp.current ? 'time' : undefined)
     },
     onFailed: (err) => p.onFailed(joinErrorKind(err)),
+    onStage: (stage, code, detail) => sendCallDiag(kind, context.id, stage, code, detail),
   })
 
   useEffect(() => {
@@ -59,5 +66,5 @@ export function CallScreen({ useEngine, ...p }: CallScreenProps & { useEngine: (
     }
   }, [engine.ready, kind, context.id])
 
-  return <InCall t={p.t} lang={p.lang} context={context} recorded={token.recorded} engine={engine} />
+  return <InCall t={p.t} lang={p.lang} context={context} recorded={token.recorded} engine={engine} onHardEnd={onHardEnd} />
 }

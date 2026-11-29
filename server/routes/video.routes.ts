@@ -4,6 +4,7 @@ import { authenticate } from "../middleware/authenticate";
 import { validate } from "../middleware/validate";
 import { capped, perUser, MINUTE, HOUR } from "../middleware/limits";
 import { callContext, issueCallToken, recordBeacon, type CallKind } from "../services/videoSession.service";
+import { logger } from "../config/logger";
 
 /**
  * In-platform calls (Zoom Video SDK), for the call pages /session/<id> and
@@ -70,6 +71,23 @@ router.post("/:kind/:id/beacon", authenticate, beaconLimit, validate(z.object({ 
   } catch (err) {
     next(err);
   }
+});
+
+// Where a join stalls or fails on someone's device (an iPhone that sits on "Connecting"):
+// the page reports the step and the SDK's error code, no personal data. Logs only.
+const diagLimit = perUser("video-diag", HOUR, 60);
+const DIAG = z.object({
+  stage: z.enum(["init_start", "init_ok", "join_start", "join_ok", "failed", "timeout"]),
+  code: z.string().max(60).optional(),
+  detail: z.string().max(200).optional(),
+}).strict();
+
+router.post("/:kind/:id/diag", authenticate, diagLimit, validate(DIAG), (req, res) => {
+  const t = target(req, res);
+  if (!t) return;
+  const { stage, code, detail } = req.body as z.infer<typeof DIAG>;
+  logger.warn({ videoDiag: { kind: t.kind, id: t.id, user: req.user!.userId, stage, code, detail, ua: String(req.headers["user-agent"] ?? "").slice(0, 200) } }, "video join diagnostics");
+  res.status(204).end();
 });
 
 export default router;

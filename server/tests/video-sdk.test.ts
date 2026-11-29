@@ -604,3 +604,15 @@ describe('recording (an admin setting, off by default)', () => {
     expect((await tokenOf('sessions', freshId, mentorToken)).body.data.recorded).toBe(true)
   })
 })
+
+describe('join diagnostics from the call page', () => {
+  it('takes a join step and an SDK code from someone signed in, and nothing else', async () => {
+    const res = await book(learner.token, await slot(mentor.id, 12))
+    const id = res.body.session.id
+    const diag = (token: string | undefined, body: object) => api('POST', `/api/video/sessions/${id}/diag`, { token, body })
+    expect((await diag(learner.token, { stage: 'timeout', code: '200', detail: 'join timed out' })).status).toBe(204)
+    expect((await diag(learner.token, { stage: 'bogus' })).status).toBe(422)
+    expect((await diag(learner.token, { stage: 'failed', email: 'x@y.z' })).status).toBe(422)
+    expect((await diag(undefined, { stage: 'init_start' })).status).toBe(401)
+  })
+})
