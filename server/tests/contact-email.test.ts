@@ -16,7 +16,6 @@ const ROOT = path.resolve(import.meta.dir, '../..')
 const KEPT: Record<string, string> = {
   // Seed course 116 unit: "Special SME Offer: Custom AI Agentic Tools", a sales
   // lead to Potential.com's commercial team, not the platform contact.
-  'rawzaba@potential.com': 'course-116 seed offer link (Potential.com sales)',
 }
 
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', 'build', '.turbo', 'coverage'])
