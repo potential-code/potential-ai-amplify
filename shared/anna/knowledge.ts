@@ -1,4 +1,5 @@
 import { HUMAN_MENTORS_ENABLED } from "../features";
+import { CONTACT_EMAIL } from "../contact";
 
 // Shared AI Amplify platform knowledge — imported by both chatbots.
 // Keep this file as the single source of truth for platform facts.
@@ -16,7 +17,7 @@ Use this for platform overview and FAQ only. For show/find/recommend queries (co
 AI Amplify is a global initiative by the Potential.org Foundation. It gives small and medium businesses (SMEs) and startups access to AI training courses, AI mentors, AI business tools, human expert sessions, exclusive partner offers, and live events.
 
 ### Contact
-- info@potential.com
+- ${CONTACT_EMAIL}
 
 ### The ${HUMAN_MENTORS_ENABLED ? "Six" : "Five"} Core Pillars
 1. **AI Training Courses** — structured video-based modules with action plans and certificates upon completion
@@ -57,7 +58,7 @@ Not available on AI Amplify right now. For expert guidance, the 6 AI mentors are
 Automatically issued when you complete a course. Viewable and downloadable from your Profile page under Achievements.
 
 ### Stakeholder Programs (for organisations)
-Six programs for non-SME participants: Experts, VC, Government, Corporate, University, and Incubator. Contact info@potential.com for details.
+Six programs for non-SME participants: Experts, VC, Government, Corporate, University, and Incubator. Contact ${CONTACT_EMAIL} for details.
 
 ### FAQ
 
@@ -89,10 +90,10 @@ Go to Human Mentors, browse the available experts, and use the booking widget to
 Four tools: Business Idea Generator, Business Plan Generator, Marketing Plan Creator, and Product/Sales Proposal Tool. Each produces a branded PDF delivered to your email.
 
 **Q: How do I contact support?**
-Email info@potential.com or use the Support page in the dashboard.
+Email ${CONTACT_EMAIL} or use the Support page in the dashboard.
 
 **Q: Can my organisation partner with AI Amplify?**
-Yes — through one of the six stakeholder programs (Experts, VC, Government, Corporate, University, Incubator). Contact info@potential.com.
+Yes — through one of the six stakeholder programs (Experts, VC, Government, Corporate, University, Incubator). Contact ${CONTACT_EMAIL}.
 
 **Q: What results have others seen?**
 Real members have cut customer-support costs by 38% in 90 days, booked 20% more calls using AI agents${HUMAN_MENTORS_ENABLED ? ', and described the free mentor sessions as "worth thousands."' : "."}

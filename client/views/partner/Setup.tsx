@@ -13,6 +13,7 @@ import { AuthSplit, AuthHeading, asideMuted } from '@/components/auth/AuthSplit'
 import { cn } from '@/lib/utils'
 import { refreshUser } from '@/lib/auth'
 import { apiFetch } from '@/lib/api'
+import { CONTACT_EMAIL } from '../../../shared/contact'
 
 interface InviteInfo {
   fullName: string
@@ -81,14 +82,14 @@ function SetupForm() {
         </span>
         <h2 className="text-[17px] font-semibold text-ui-text">Link expired or already used</h2>
         <p className="text-sm leading-[1.55] text-ui-muted">
-          Setup links work once, for 7 days. Email <strong className="font-semibold text-ui-text">info@potential.com</strong> and
+          Setup links work once, for 7 days. Email <strong className="font-semibold text-ui-text">{CONTACT_EMAIL}</strong> and
           we&rsquo;ll send you a new one. If you already set up your login, sign in instead.
         </p>
         <div className="mt-1 flex flex-wrap justify-center gap-2">
           <a href="/login" className={btn()}>
             Sign in
           </a>
-          <a href="mailto:info@potential.com" className={btn({ variant: 'secondary' })}>
+          <a href={`mailto:${CONTACT_EMAIL}`} className={btn({ variant: 'secondary' })}>
             <Mail className="h-4 w-4" aria-hidden />
             Email us
           </a>

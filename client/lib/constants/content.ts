@@ -1,5 +1,6 @@
 // Hero section
 import { HUMAN_MENTORS_ENABLED } from '@/lib/features'
+import { CONTACT_EMAIL } from '../../../shared/contact'
 export const HERO = {
   headline: 'Amplify your business with AI. Work smarter, grow faster.',
   subtext:
@@ -673,7 +674,7 @@ export const NEWSLETTER = {
 
 // Footer
 export const FOOTER = {
-  contactEmail: 'info@potential.com',
+  contactEmail: CONTACT_EMAIL,
   copyright: `Potential © 2005-${new Date().getFullYear()} | All Rights Reserved.`,
   contactHeading: 'Get in Touch',
   contactBody: 'For any inquiries about AI Amplify, please contact us at:',

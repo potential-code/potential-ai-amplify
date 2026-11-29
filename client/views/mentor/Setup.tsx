@@ -9,6 +9,7 @@ import { AuthSplit, AuthHeading, AsideSana, asideMuted } from '@/components/auth
 import { cn } from '@/lib/utils'
 import { refreshUser } from '@/lib/auth'
 import { apiFetch } from '@/lib/api'
+import { CONTACT_EMAIL } from '../../../shared/contact'
 
 interface TokenInfo {
   name: string
@@ -88,12 +89,12 @@ function SetupForm() {
         <h2 className="text-[17px] font-semibold text-ui-text">Link expired or invalid</h2>
         <p className="text-sm leading-[1.55] text-ui-muted">
           This setup link has expired or has already been used. Email{' '}
-          <strong className="font-semibold text-ui-text">info@potential.com</strong> and we&rsquo;ll send you a new
+          <strong className="font-semibold text-ui-text">{CONTACT_EMAIL}</strong> and we&rsquo;ll send you a new
           one.
         </p>
-        <a href="mailto:info@potential.com" className={cn(btn({ variant: 'secondary' }), 'mt-1')}>
+        <a href={`mailto:${CONTACT_EMAIL}`} className={cn(btn({ variant: 'secondary' }), 'mt-1')}>
           <Mail className="h-4 w-4" aria-hidden />
-          Email info@potential.com
+          Email {CONTACT_EMAIL}
         </a>
       </div>
     )
@@ -268,8 +269,8 @@ export default function MentorSetupPage() {
         </Suspense>
         <p className="text-[13px] text-ui-muted">
           Need help? Email{' '}
-          <a href="mailto:info@potential.com" className="font-semibold text-ui-brand-text hover:underline">
-            info@potential.com
+          <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-ui-brand-text hover:underline">
+            {CONTACT_EMAIL}
           </a>
         </p>
       </div>

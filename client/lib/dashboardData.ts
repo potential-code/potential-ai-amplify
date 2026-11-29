@@ -1,5 +1,6 @@
 import { AI_MENTORS } from '@/lib/constants'
 import { HUMAN_MENTORS_ENABLED } from '@/lib/features'
+import { CONTACT_EMAIL } from '../../shared/contact'
 
 export type Certificate = {
   id: string
@@ -85,5 +86,5 @@ export const FAQS: FaqItem[] = [
   { q: 'What can the Anna chatbot do?', a: 'Anna is your AI Business Assistant — she can draft a business plan, marketing plan, product proposal, generate business ideas, and answer AI Amplify-related questions tailored to your business.' },
   { q: 'How are certificates issued?', a: 'You earn a certificate automatically when you finish a course and pass its final exam (if it has one). It appears on your Certificates page, where you can download it as an image.' },
   { q: 'Can I redeem multiple partner offers?', a: 'Yes — most offers can be stacked. Some have eligibility restrictions which are listed on the offer details page.' },
-  { q: 'How do I delete my account?', a: 'Email us at info@potential.com from your registered address and we will remove your account within 7 working days.' },
+  { q: 'How do I delete my account?', a: `Email us at ${CONTACT_EMAIL} from your registered address and we will remove your account within 7 working days.` },
 ]

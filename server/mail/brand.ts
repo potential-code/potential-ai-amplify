@@ -1,3 +1,5 @@
+import { CONTACT_EMAIL } from "../../shared/contact";
+
 /**
  * The brand every email is drawn in: the one place for AI Amplify's name, domain,
  * footer, logo and colours. Templates read it as `brand` (`@root.brand` inside
@@ -24,7 +26,8 @@ export const BRAND = {
   domain: "aiamplify.potential.org",
   /** Copyright holder on the footer's last line. */
   copyright: "Potential.org",
-  contactEmail: "info@potential.com",
+  /** Shown in every footer; shared/contact.ts is the one source. */
+  contactEmail: CONTACT_EMAIL,
   /**
    * White lockup for the dark band (client/public/images, a 2x+ PNG). width and
    * height are the DISPLAY size: about 29px tall (compact v2), the file's own

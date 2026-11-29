@@ -9,7 +9,7 @@ import { FAQS } from '@/lib/dashboardData'
 import { LEGAL_LINKS } from '@/lib/constants/navigation'
 import { cn } from '@/lib/utils'
 
-const SUPPORT_EMAIL = 'info@potential.com'
+import { CONTACT_EMAIL as SUPPORT_EMAIL } from '../../../shared/contact'
 
 /** Visible copy uses full stops instead of dashes ("Yes — joining" -> "Yes. Joining"). */
 function plain(text: string) {

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { CONTACT_EMAIL } from '../../shared/contact'
 import {
   CalendarDays,
   ChevronRight,
@@ -58,8 +59,8 @@ function destinationsFor(user: User | null): Dest[] {
     },
     {
       label: 'Support',
-      meta: 'info@potential.com',
-      href: learner ? '/dashboard/support' : 'mailto:info@potential.com',
+      meta: CONTACT_EMAIL,
+      href: learner ? '/dashboard/support' : `mailto:${CONTACT_EMAIL}`,
       icon: CircleHelp,
       keywords: 'support help contact email question problem',
     },
