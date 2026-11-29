@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'bun:test'
-import { DEFAULT_ASPECT, PLAYER_CONTAINER_STYLE, PORTRAIT_PHONE_ASPECT, containBox, containSize, fitFor, gridColumns, videoAspect } from '../fit'
+import { DEFAULT_ASPECT, PLAYER_CONTAINER_STYLE, PORTRAIT_PHONE_ASPECT, containBox, containSize, fitFor, gridColumns, smartFit, videoAspect } from '../fit'
 import { LAST_MINUTES_MS, SESSION_GRACE_MS, clockText, countdownTarget, hardEndOf, msToNextPhase, timePhase } from '../timing'
 import { callT, callLocales } from '../copy'
 import { isolate } from '../bidi'
 
 describe('video fit: no zoomed-in or cropped pictures (FYA c32cce88 / 94eedb0d)', () => {
   it('shows the whole picture on the stage and in the grid, and fills small insets', () => {
-    expect(fitFor('stage')).toBe('contain')
-    expect(fitFor('grid')).toBe('contain')
+    expect(fitFor('stage')).toBe('auto')
+    expect(fitFor('grid')).toBe('auto')
     expect(fitFor('inset')).toBe('cover')
   })
 
@@ -125,5 +125,24 @@ describe('names inside sentences', () => {
     expect(isolate('Layla H.')).toBe('\u2068Layla H.\u2069')
     expect(isolate(null)).toBe('')
     expect(isolate('')).toBe('')
+  })
+})
+
+describe('smartFit (Zoom/Teams style)', () => {
+  it('an upright phone picture fills an upright phone stage', () => {
+    expect(smartFit(3 / 4, 390 / 640)).toBe('cover')
+  })
+  it('a laptop picture fills a laptop stage', () => {
+    expect(smartFit(16 / 9, 1400 / 760)).toBe('cover')
+  })
+  it("a laptop's landscape picture on an upright phone shows whole, not cropped to a sliver", () => {
+    expect(smartFit(16 / 9, 390 / 640)).toBe('contain')
+  })
+  it("a phone's portrait picture on a laptop shows whole", () => {
+    expect(smartFit(3 / 4, 16 / 9)).toBe('contain')
+  })
+  it('unknown sizes never crop', () => {
+    expect(smartFit(0, 1)).toBe('contain')
+    expect(smartFit(1, 0)).toBe('contain')
   })
 })

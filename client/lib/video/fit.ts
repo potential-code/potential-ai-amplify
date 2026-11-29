@@ -19,11 +19,24 @@ export const DEFAULT_ASPECT = 16 / 9
 /** A phone held upright films portrait. */
 export const PORTRAIT_PHONE_ASPECT = 3 / 4
 
-export type Fit = 'contain' | 'cover'
+export type Fit = 'contain' | 'cover' | 'auto'
 
-/** Big tiles show the whole picture; small insets fill. */
+/**
+ * How each place shows video, the way Zoom and Teams do on a phone (Mamoon, 29 Nov):
+ * the main picture fills the screen when its shape is close to the screen's,
+ * and shows whole (thin bars) when it isn't, such as a laptop's landscape
+ * picture on an upright phone. Small insets (your own picture) always fill.
+ */
 export function fitFor(where: 'stage' | 'grid' | 'inset'): Fit {
-  return where === 'inset' ? 'cover' : 'contain'
+  return where === 'inset' ? 'cover' : 'auto'
+}
+
+/** Fill when filling crops little (shapes within 35% of each other); otherwise show the whole picture. */
+export const FILL_TOLERANCE = 1.35
+export function smartFit(videoAspect: number, boxAspect: number): 'contain' | 'cover' {
+  if (!(videoAspect > 0) || !(boxAspect > 0) || !Number.isFinite(videoAspect) || !Number.isFinite(boxAspect)) return 'contain'
+  const r = videoAspect > boxAspect ? videoAspect / boxAspect : boxAspect / videoAspect
+  return r <= FILL_TOLERANCE ? 'cover' : 'contain'
 }
 
 /**

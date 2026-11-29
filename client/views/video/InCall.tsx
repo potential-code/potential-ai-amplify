@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { callBrand } from '@/lib/video/brand'
 import { isolate } from '@/lib/video/bidi'
 import { canShareScreen, isMobileDevice } from '@/lib/video/device'
-import { PLAYER_CONTAINER_STYLE, containBox, fitFor, gridColumns, videoAspect } from '@/lib/video/fit'
+import { PLAYER_CONTAINER_STYLE, containBox, fitFor, gridColumns, smartFit, videoAspect, type Fit } from '@/lib/video/fit'
 import { clockText, countdownTarget, hardEndOf, msToNextPhase, timePhase, type TimePhase } from '@/lib/video/timing'
 import type { CallEngine, CallPeer, PeerId, VideoSize } from '@/lib/video/callEngine'
 import type { CallContext } from '@/lib/api/video'
@@ -60,7 +60,16 @@ export function InCall({
   const otherName = context.otherName ?? ''
   const showingShare = engine.remoteShareId !== null && engine.remoteShareId !== engine.self?.userId
   const sharer = engine.peers.find((p) => p.userId === engine.remoteShareId)
-  const one = context.kind === 'session' && engine.peers.length <= 1
+  // Speaker view, as Zoom and Teams do (Mamoon, 29 Nov): a 1:1 session, any call on a phone, and any call
+  // of two, put the other person (or whoever is talking) on the stage and you in a small picture in the
+  // corner. Alone, your own picture fills the stage. Desktop events of three or more keep the grid.
+  const speaker = context.kind === 'session' || engine.mobile || engine.peers.length <= 1
+  const stagePeer =
+    context.kind === 'session'
+      ? engine.peers[0] ?? null
+      : engine.peers.find((p) => p.userId === engine.speakingId) ?? engine.peers.find((p) => p.isHost) ?? engine.peers[0] ?? null
+  const aloneOnStage = speaker && !stagePeer && context.kind === 'event'
+  const one = speaker
   const maxTiles = engine.mobile ? MAX_TILES_MOBILE : MAX_TILES_DESKTOP
   const selfPeer = engine.self ? { ...engine.self, videoOn: engine.camOn, muted: !engine.micOn } : null
 
@@ -111,7 +120,7 @@ export function InCall({
           <TimeLeft t={t} target={target} phase={phase} />
         </header>
 
-        <div className="relative flex min-h-0 flex-1 gap-4 p-3 sm:p-5 [@media(max-height:500px)]:p-2">
+        <div className="relative flex min-h-0 flex-1 gap-4 p-0 pt-2 sm:p-5 [@media(max-height:500px)]:p-2">
           <main id="main-content" className="relative min-h-0 flex-1">
             {showingShare ? (
               <div className="absolute inset-0 overflow-hidden rounded-[20px] bg-ui-surface shadow-ui">
@@ -121,22 +130,32 @@ export function InCall({
                 </span>
               </div>
             ) : one ? (
-              <div className="absolute inset-0 overflow-hidden rounded-[20px] bg-ui-surface shadow-ui" data-testid="stage">
-                <PersonTile
-                  t={t}
-                  engine={engine}
-                  peer={engine.peers[0] ?? null}
-                  name={engine.peers[0]?.name ?? otherName}
-                  size="high"
-                  where="stage"
-                  empty={
-                    engine.status === 'connecting' ? (
-                      <StageMessage spinner>{t.connecting}</StageMessage>
-                    ) : !engine.peers[0] ? (
-                      <StageMessage spinner={!engine.peerSeen}>{fill(engine.peerSeen ? t.otherLeft : t.waitingFor, { name: isolate(otherName) })}</StageMessage>
-                    ) : null
-                  }
-                />
+              <div className="absolute inset-0 overflow-hidden bg-ui-surface sm:rounded-[20px] sm:shadow-ui" data-testid="stage">
+                {aloneOnStage ? (
+                  <>
+                    <PersonTile t={t} engine={engine} peer={selfPeer} name={t.you} initialsOf={context.displayName} size="high" where="stage" mine />
+                    <span className="pointer-events-none absolute inset-x-0 top-4 mx-auto flex w-max max-w-[90%] items-center gap-2 rounded-full bg-ui-bg/80 px-3 py-1.5 text-xs font-semibold backdrop-blur-sm" role="status">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      {t.waitingForAnyone}
+                    </span>
+                  </>
+                ) : (
+                  <PersonTile
+                    t={t}
+                    engine={engine}
+                    peer={stagePeer}
+                    name={stagePeer?.name ?? otherName}
+                    size="high"
+                    where="stage"
+                    empty={
+                      engine.status === 'connecting' ? (
+                        <StageMessage spinner>{t.connecting}</StageMessage>
+                      ) : !stagePeer ? (
+                        <StageMessage spinner={!engine.peerSeen}>{fill(engine.peerSeen ? t.otherLeft : t.waitingFor, { name: isolate(otherName) })}</StageMessage>
+                      ) : null
+                    }
+                  />
+                )}
               </div>
             ) : (
               <Grid t={t} engine={engine} max={maxTiles} />
@@ -149,7 +168,7 @@ export function InCall({
                   <PersonTile t={t} engine={engine} peer={sharer} name={sharer.name} size="low" where="inset" />
                 </InsetTile>
               )}
-              {(one || showingShare) && (
+              {((one && !aloneOnStage) || showingShare) && (
                 <InsetTile testId="self-view">
                   <PersonTile t={t} engine={engine} peer={selfPeer} name={t.you} initialsOf={context.displayName} size="low" where="inset" mine />
                 </InsetTile>
@@ -503,8 +522,20 @@ function PersonTile({
  * otherwise collapse it; fit.ts). "contain": the player takes the video's real
  * shape, centred, so nothing is cropped or zoomed; "cover": it fills the tile.
  */
-function VideoSlot({ engine, userId, size, fit, aspect }: { engine: CallEngine; userId: PeerId; size: VideoSize; fit: 'contain' | 'cover'; aspect: number }) {
+function VideoSlot({ engine, userId, size, fit: wanted, aspect }: { engine: CallEngine; userId: PeerId; size: VideoSize; fit: Fit; aspect: number }) {
   const slot = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLElement>(null)
+  const [boxAspect, setBoxAspect] = useState(0)
+  useEffect(() => {
+    const el = box.current
+    if (wanted !== 'auto' || !el || typeof ResizeObserver === 'undefined') return
+    const measure = () => { const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) setBoxAspect(r.width / r.height) }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [wanted])
+  const fit = wanted === 'auto' ? smartFit(aspect, boxAspect) : wanted
   const { attachVideo } = engine
   useEffect(() => {
     if (!slot.current) return
@@ -512,14 +543,17 @@ function VideoSlot({ engine, userId, size, fit, aspect }: { engine: CallEngine; 
   }, [attachVideo, userId, size])
   const player = '[&_video-player]:block [&_video-player]:!h-full [&_video-player]:!w-full [&_video-player]:!aspect-auto [&_video]:!h-full [&_video]:!w-full'
   return (
-    <video-player-container style={PLAYER_CONTAINER_STYLE}>
-      {fit === 'contain' ? (
-        <div className="absolute inset-0 grid place-items-center" style={{ containerType: 'size' }}>
-          <div ref={slot} data-testid="video-slot" data-aspect={aspect.toFixed(3)} className={cn(player, '[&_video]:object-contain')} style={containBox(aspect)} />
-        </div>
-      ) : (
-        <div ref={slot} data-testid="video-slot" data-aspect="cover" className={cn('h-full w-full', player, '[&_video]:object-cover')} />
-      )}
+    <video-player-container ref={box as never} style={PLAYER_CONTAINER_STYLE}>
+      {/* One slot element whatever the fit: re-creating it on a fit change would leave Zoom drawing into the old one. */}
+      <div className="absolute inset-0 grid place-items-center" style={{ containerType: 'size' }}>
+        <div
+          ref={slot}
+          data-testid="video-slot"
+          data-aspect={fit === 'contain' ? aspect.toFixed(3) : 'cover'}
+          className={cn(player, fit === 'contain' ? '[&_video]:object-contain' : '[&_video]:object-cover')}
+          style={fit === 'contain' ? containBox(aspect) : { width: '100%', height: '100%' }}
+        />
+      </div>
     </video-player-container>
   )
 }
