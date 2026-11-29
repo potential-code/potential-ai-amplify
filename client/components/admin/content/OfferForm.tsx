@@ -26,7 +26,7 @@ export const OFFER_CATEGORIES = ['AI', 'Marketing', 'IT', 'Finance', 'PR', 'Ecom
 const API_BASE = ''
 
 const CATEGORY_STYLE: Record<string, { icon: LucideIcon; bg: string; fg: string }> = {
-  AI: { icon: Sparkles, bg: '#4c1d6e', fg: '#f3d7ea' },
+  AI: { icon: Sparkles, bg: '#4a2168', fg: '#eadcf5' },
   Marketing: { icon: Megaphone, bg: '#4a2168', fg: '#f9d6e8' },
   IT: { icon: Cloud, bg: '#1d4e89', fg: '#d6e6fa' },
   Finance: { icon: ReceiptText, bg: '#1f6f5c', fg: '#d6f2e8' },

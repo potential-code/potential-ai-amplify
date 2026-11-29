@@ -2,7 +2,7 @@ import { BookOpen } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { optimizedSrc } from '@/lib/images'
 
-const TONES = ['#4c1d6e', '#1d4e89', '#1f6f5c', '#8a4513', '#2f4858', '#4a2168', '#3d3a1e']
+const TONES = ['#652d90', '#1d4e89', '#1f6f5c', '#8a4513', '#2f4858', '#4a2168', '#3d3a1e']
 
 function hashIndex(s: string, n: number) {
   let h = 0

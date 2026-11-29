@@ -12,7 +12,7 @@ const TILE_TONES: Record<string, [string, string]> = {
   AI: ['#1d4e89', '#d6e6fa'],
   Marketing: ['#4a2168', '#f6d4e5'],
   Finance: ['#1f6f5c', '#d3efe6'],
-  PR: ['#4c1d6e', '#e6d8f3'],
+  PR: ['#4a2168', '#e6d8f3'],
   Ecommerce: ['#8a4513', '#f6e1cf'],
   IT: ['#2f4858', '#d9e4ea'],
   Training: ['#3d3a1e', '#ece9cf'],

@@ -342,7 +342,7 @@ export default function ProfilePage() {
                       {c.cover ? (
                         <img src={c.cover} alt="" className="h-[30px] w-10 rounded-md object-cover" />
                       ) : (
-                        <span aria-hidden className="inline-flex h-[30px] w-10 items-center justify-center rounded-md bg-[#4c1d6e] text-[#f3d7ea]">
+                        <span aria-hidden className="inline-flex h-[30px] w-10 items-center justify-center rounded-md bg-[#4a2168] text-[#eadcf5]">
                           <FileText className="h-4 w-4" />
                         </span>
                       )}

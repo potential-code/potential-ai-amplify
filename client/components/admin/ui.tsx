@@ -510,7 +510,7 @@ export const chartColors = {
   surface: 'var(--ui-surface)',
   surface2: 'var(--ui-surface-2)',
   /** Categorical series, brand first. */
-  series: ['var(--ui-brand)', '#1d4e89', '#1f6f5c', '#8a4513', '#4c1d6e', '#2f4858', '#4a2168'],
+  series: ['var(--ui-brand)', '#1d4e89', '#1f6f5c', '#8a4513', '#0b7472', '#2f4858', '#4a2168'],
 }
 
 export const chartTooltipStyle = {

@@ -289,7 +289,7 @@ const AVATAR_TONES = [
   'bg-[#E8EEF9] text-[#1d4e89]',
   'bg-[#E7F4EC] text-[#18744b]',
   'bg-[#FDF1E3] text-[#8a4513]',
-  'bg-[#EEE8F6] text-[#4c1d6e]',
+  'bg-[#F4ECFE] text-[#652d90]',
   'bg-[#EDEFF2] text-[#2f4858]',
 ]
 function hashIndex(s: string, n: number) {
@@ -324,7 +324,7 @@ export function Avatar({
   )
 }
 
-const TILE_TONES = ['#4c1d6e', '#1d4e89', '#1f6f5c', '#8a4513', '#2f4858', '#4a2168', '#3d3a1e']
+const TILE_TONES = ['#652d90', '#1d4e89', '#1f6f5c', '#8a4513', '#2f4858', '#4a2168', '#3d3a1e']
 
 /** Course cover: the image when there is one, else a coloured tile with an icon. */
 export function CoverTile({

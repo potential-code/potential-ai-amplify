@@ -71,7 +71,7 @@
   --color-brand-accent: #9e77ff;
   --color-brand-violet: #4c2a80;
   --color-brand-dark: #0d0614;
-  --color-brand-deep: #1a0418;
+  --color-brand-deep: #1d0d2e;
   --color-brand-surface: #F9F9FF;
   --color-brand-surface-2: #F1ECFA;
   --color-brand-text-primary: #1A0A12;
@@ -136,7 +136,7 @@
   --ui-text: #17171C;
   --ui-muted: #5B5B67;
   --ui-brand: #652d90;
-  --ui-brand-hover: #521b79;
+  --ui-brand-hover: #4a2168;
   --ui-brand-soft: #F4ECFE;
   --ui-brand-text: #652d90;
   --ui-ok: #18744b;
@@ -175,7 +175,7 @@
   --ui-text: #EDEDF1;
   --ui-muted: #A6A6B1;
   --ui-brand: #8c50bd;
-  --ui-brand-hover: #a068d0;
+  --ui-brand-hover: #7443a3; /* darker than the brand on hover, so white button text stays above 4.5:1 (6.8:1); #a068d0 was 3.9:1 */
   --ui-brand-soft: #281b34;
   --ui-brand-text: #cfadf0;
   --ui-ok: #58C995;

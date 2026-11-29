@@ -56,7 +56,7 @@ const TONES = {
   blue: 'bg-[#e8f0f8] text-[#1d4e89] dark:bg-[#1b2836] dark:text-[#8fb8e6]',
   green: 'bg-[#e3f1ec] text-[#1f6f5c] dark:bg-[#16302a] dark:text-[#7fd1b6]',
   amber: 'bg-[#fcf0e2] text-[#8a4513] dark:bg-[#3a2a17] dark:text-[#f0b26b]',
-  violet: 'bg-[#efe8f6] text-[#4c1d6e] dark:bg-[#2c2140] dark:text-[#c8a8ee]',
+  violet: 'bg-[#efe8f6] text-[#652d90] dark:bg-[#2c2140] dark:text-[#c8a8ee]',
 } as const
 
 function Change({ delta, range }: { delta: KpiDelta; range: AnalyticsRange }) {

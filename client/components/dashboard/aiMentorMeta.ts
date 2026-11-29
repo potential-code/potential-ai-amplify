@@ -41,7 +41,7 @@ const META: Record<string, { icon: LucideIcon; tile: { bg: string; fg: string };
   },
   'leadership-mentor': {
     icon: Crown,
-    tile: { bg: '#EEE8F6', fg: '#4c1d6e' },
+    tile: { bg: '#F4ECFE', fg: '#652d90' },
     starters: ['How do I delegate better?', 'Run a better weekly team meeting', 'Give difficult feedback to a staff member'],
   },
   'sustainability-bot': {
