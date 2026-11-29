@@ -4,9 +4,10 @@
  * partials) and never hard-code a colour or the programme's name.
  *
  * Potential email design (29 Nov 2026): one white card with a dark brand band
- * and the WHITE logo on top, a 4px accent strip, a dark code panel, hairline
+ * and the WHITE logo on top, a 3px accent strip, a dark code panel, hairline
  * info rows and a night footer band. It is built for Outlook dark mode, which
- * inverts light colours but leaves images and dark fills alone.
+ * inverts light colours but leaves images and dark fills alone. Compact v2
+ * spacing (29 Nov 2026): a code email fits one Outlook reading pane unscrolled.
  *
  * Colours come from client/app/globals.css (brand-primary #652d90, -dark
  * #4a2168, accent #9e77ff). Buttons use the site's own primary button (white
@@ -21,12 +22,18 @@ export const BRAND = {
   /** First footer line. */
   programme: "AI Amplify · a Potential.org programme",
   domain: "aiamplify.potential.org",
+  /** Copyright holder on the footer's last line. */
+  copyright: "Potential.org",
   contactEmail: "info@potential.com",
-  /** White lockup for the dark band (client/public/images, 2x PNG). */
+  /**
+   * White lockup for the dark band (client/public/images, a 2x+ PNG). width and
+   * height are the DISPLAY size: about 29px tall (compact v2), the file's own
+   * aspect ratio; the high-resolution file stays the same.
+   */
   logo: {
     path: "/images/email-logo-white.png",
-    width: 218,
-    height: 46,
+    width: 137,
+    height: 29,
     alt: "AI Amplify – Amplify your business with AI, powered by potential.org",
   },
   colors: {

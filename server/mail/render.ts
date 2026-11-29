@@ -69,7 +69,7 @@ export async function renderMail(
 ): Promise<RenderedMail> {
   const fn = await compiledTemplate(templateName);
   const siteUrl = (process.env["FRONTEND_URL"] ?? "http://localhost:3000").replace(/\/$/, "");
-  const html = fn({ siteUrl, ...context, subject, brand: BRAND });
+  const html = fn({ siteUrl, year: new Date().getFullYear(), ...context, subject, brand: BRAND });
   return { html, text: htmlToText(html) };
 }
 

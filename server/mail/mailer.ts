@@ -1,6 +1,6 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import { BRAND } from "./brand";
 import { renderMail } from "./render";
+import { senderFrom } from "./sender";
 
 export { htmlToText, renderMail } from "./render";
 
@@ -107,11 +107,7 @@ export async function sendMail(options: SendMailOptions): Promise<void> {
   const { html, text } = await renderMail(template, context, subject);
   const transporter = await getTransporter();
 
-  // Inboxes show the sender's name rather than the bare address. FROM_EMAIL may
-  // already carry one ("Name <addr>"); otherwise FROM_NAME, default the brand.
-  const from = fromEmail.includes("<")
-    ? fromEmail
-    : { name: process.env["FROM_NAME"]?.trim() || BRAND.name, address: fromEmail.trim() };
+  const from = senderFrom(fromEmail, process.env["FROM_NAME"]);
 
   await transporter.sendMail({
     from,

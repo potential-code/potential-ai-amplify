@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { BRAND } from '../mail/brand'
 import { renderMail, htmlToText, TEMPLATES_DIR } from '../mail/render'
+import { senderFrom } from '../mail/sender'
 import { sendCodeEmail, type CodePurpose } from '../auth/emails'
 
 /**
@@ -104,6 +105,44 @@ describe('every email template', () => {
     expect(htmlToText('<p>Hi&nbsp;Sara &amp; team</p><p><a href="https://x.example/a">Open</a></p><p>&copy; &mdash; &lt;ok&gt;</p>')).toBe(
       'Hi Sara & team\nOpen (https://x.example/a)\n© — <ok>',
     )
+  })
+})
+
+describe('compact v2 spacing (a code email fits one Outlook reading pane)', () => {
+  test('slim band and footer, 3px strip, logo about 29px tall, tight code panel', async () => {
+    const { html } = await renderMail('otp-code', CTX['otp-code']!, 'Your sign-in code')
+    expect(html).toContain('padding:12px 8px 16px;')
+    expect(html).toContain('padding:16px 32px 14px;border-radius:12px 12px 0 0;')
+    expect(html).toContain('height:3px;')
+    expect(html).toContain('padding:22px 32px 4px;')
+    expect(html).toMatch(/<h1 class="h1" style="margin:0 0 10px;[^"]*font-size:20px;line-height:1.3;/)
+    expect(html).toContain('border-radius:12px;padding:16px 16px 18px;')
+    expect(html).toMatch(/class="code" dir="ltr" style="[^"]*font-size:32px;font-weight:700;letter-spacing:10px;/)
+    expect(html).toContain('padding:14px 32px 16px;border-radius:0 0 12px 12px;')
+    expect(BRAND.logo.height).toBeLessThanOrEqual(30)
+    expect(html).toContain(`width="${BRAND.logo.width}" height="${BRAND.logo.height}"`)
+    // Phones keep 24px side padding.
+    expect(html).toContain('.padded { padding-left: 24px !important; padding-right: 24px !important; }')
+    // Nothing of the roomier first version.
+    expect(html).not.toMatch(/padding:(30px 40px|40px 40px|24px 40px|26px 16px 28px|15px 32px)|font-size:40px|height:4px/)
+  })
+
+  test('footer: the contact line and the copyright share one line, with no stray separator', async () => {
+    const { html, text } = await renderMail('otp-code', CTX['otp-code']!, 'Your sign-in code')
+    const year = new Date().getFullYear()
+    expect(html).toContain(`${BRAND.contactEmail}</a> &middot; &copy;&nbsp;${year}&nbsp;${BRAND.copyright}</p>`)
+    expect(text).toContain(`Questions? Write to ${BRAND.contactEmail} · © ${year} ${BRAND.copyright}`)
+    expect(text).not.toMatch(/^[ \t]*·|·[ \t]*$/m)
+  })
+})
+
+describe('sender', () => {
+  test('the From display name is always set: the brand unless FROM_EMAIL or FROM_NAME names one', () => {
+    expect(senderFrom('noreply@example.org')).toEqual({ name: BRAND.name, address: 'noreply@example.org' })
+    expect(senderFrom('<noreply@example.org>')).toEqual({ name: BRAND.name, address: 'noreply@example.org' })
+    expect(senderFrom('noreply@example.org', '  ')).toEqual({ name: BRAND.name, address: 'noreply@example.org' })
+    expect(senderFrom('noreply@example.org', 'Team')).toEqual({ name: 'Team', address: 'noreply@example.org' })
+    expect(senderFrom('"Named" <noreply@example.org>', 'Team')).toEqual({ name: 'Named', address: 'noreply@example.org' })
   })
 })
 
