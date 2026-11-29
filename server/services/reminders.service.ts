@@ -5,6 +5,7 @@ import { logger } from "../config/logger";
 import { notify, whenLabel } from "./notifications.service";
 import { joinDetails, upcomingBookings } from "./liveEvents.service";
 import { reconcileAttendance, reconcileZoom } from "./eventZoom.service";
+import { sessionLinkFor } from "./sessionLinks";
 
 /**
  * Scheduled reminders, run every few minutes by the API process:
@@ -42,7 +43,7 @@ function isoWeek(d = new Date()): string {
 export async function sendSessionReminders(now = new Date()): Promise<number> {
   const upcoming = await rows(sql`
     SELECT s.id, s.sme_user_id, s.mentor_user_id, slot.starts_at,
-           coalesce(s.meeting_link, m.meeting_link) AS meeting_link,
+           coalesce(s.meeting_link, m.meeting_link) AS meeting_link, s.video_provider,
            sme.full_name AS sme_name, sme.email AS sme_email, sme.timezone AS sme_tz,
            m.full_name AS mentor_name, m.email AS mentor_email, m.timezone AS mentor_tz
     FROM mentor_sessions s
@@ -59,6 +60,8 @@ export async function sendSessionReminders(now = new Date()): Promise<number> {
     const minutes = (+startsAt - +now) / 60_000;
     const window = minutes <= 60 ? "1h" : "24h";
     const startsIn = window === "1h" ? "within the hour" : "tomorrow";
+    // The call page in AI Amplify, or the mentor's own link: the same for both people.
+    const link = sessionLinkFor({ id: String(r.id), videoProvider: (r.video_provider as string | null) ?? null, meetingLink: (r.meeting_link as string | null) ?? null });
     const sides = [
       { userId: String(r.sme_user_id), name: r.sme_name, email: r.sme_email, tz: r.sme_tz, other: r.mentor_name, link: "/dashboard/sessions" },
       { userId: String(r.mentor_user_id), name: r.mentor_name, email: r.mentor_email, tz: r.mentor_tz, other: r.sme_name, link: "/mentor/dashboard/sessions" },
@@ -82,7 +85,8 @@ export async function sendSessionReminders(now = new Date()): Promise<number> {
             otherName: side.other,
             startsIn,
             sessionDate: whenLabel(startsAt, side.tz as string | null),
-            meetingLink: r.meeting_link ?? null,
+            meetingLink: link.url,
+            platform: link.kind === "platform",
           },
         }).catch((err) => logger.error({ err }, "Session reminder email failed"));
       }

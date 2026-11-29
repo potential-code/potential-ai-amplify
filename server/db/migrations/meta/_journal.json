@@ -302,6 +302,13 @@
       "when": 1795610924524,
       "tag": "0042_leaderboard_opt_in",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795956708740,
+      "tag": "0043_video_sdk",
+      "breakpoints": true
     }
   ]
 }

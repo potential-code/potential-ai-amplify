@@ -10,6 +10,7 @@ import mediaRouter from "./media.routes";
 import offersRouter from "./offers.routes";
 import smeRouter from "./sme.routes";
 import liveEventsRouter from "./liveEvents.routes";
+import videoRouter from "./video.routes";
 import aiToolsRouter from "./aiTools.routes";
 import meRouter from "./me.routes";
 import { organisationsRouter, partnerRouter } from "./organisations.routes";
@@ -35,6 +36,8 @@ router.use("/mentor", mentorRouter);
 router.use("/lms", lmsRouter);
 router.use("/media", mediaRouter);
 router.use("/live-events", liveEventsRouter);
+// In-platform calls (Zoom Video SDK): context, join token, beacons.
+router.use("/video", videoRouter);
 router.use("/offers", offersRouter);
 router.use("/ai-tools", aiToolsRouter);
 router.use("/me", meRouter);

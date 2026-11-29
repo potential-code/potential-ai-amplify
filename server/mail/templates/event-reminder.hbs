@@ -9,6 +9,7 @@
   {{#if joinUrl}}
   {{> button href=joinUrl label="Join the event"}}
   {{#if personal}}{{> small text="This link is yours alone and records that you attended, so please don't forward it."}}{{/if}}
+  {{#if platform}}{{> small text=(concat "The event is in " brand.name ", in your browser: no Zoom app needed. Sign in to join. It opens 15 minutes before the start.")}}{{/if}}
   {{else}}
   {{#unless location}}{{> p text=(concat "Your join link will be on the Events page in " brand.name ".")}}{{/unless}}
   {{/if}}

@@ -25,6 +25,8 @@ const fields = {
   recordingLink: optionalUrl,
   coverImage: optionalStr(1000),
   status: z.enum(['draft', 'published']),
+  /** For format 'zoom': in AI Amplify (Video SDK) or a Zoom meeting (large webinars). Default: VIDEO_PROVIDER. */
+  videoProvider: z.enum(['videosdk', 'meetings']),
 }
 
 const createDto = z.object({
@@ -33,6 +35,7 @@ const createDto = z.object({
   durationMinutes: fields.durationMinutes.default(60),
   format: fields.format.default('link'),
   status: fields.status.default('draft'),
+  videoProvider: fields.videoProvider.optional(),
 })
 const updateDto = z.object(fields).partial().refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change' })
 

@@ -3,6 +3,7 @@ import { eq, and, lt, gt, lte, or, asc, desc, count, countDistinct, inArray } fr
 import { db } from "../db";
 import { mentorAvailabilitySlots, mentorSessions, users } from "../db/schema";
 import { AppError } from "../utils/app-error";
+import { sessionLinkFor, type SessionLink } from "./sessionLinks";
 
 // Re-export the slot type for use in controllers/routes.
 export type Slot = typeof mentorAvailabilitySlots.$inferSelect;
@@ -15,6 +16,7 @@ interface SessionRow {
   smeUserId: string;
   status: string;
   meetingLink: string | null;
+  videoProvider: string | null;
   cancelledBy: string | null;
   cancelledAt: Date | null;
   bookedAt: Date;
@@ -34,7 +36,9 @@ interface SessionRow {
 export interface SessionWithSlot {
   id: string;
   status: string;
+  /** Where to join: the call page in AI Amplify (linkKind "platform", same tab) or the mentor's own link. */
   meetingLink: string | null;
+  linkKind: SessionLink["kind"];
   cancelledBy: string | null;
   cancelledAt: Date | null;
   bookedAt: Date;
@@ -55,10 +59,12 @@ export interface SessionWithSlot {
 }
 
 function toSessionWithSlot(row: SessionRow, now: Date = new Date()): SessionWithSlot {
+  const link = sessionLinkFor(row);
   return {
     id: row.id,
     status: row.status,
-    meetingLink: row.meetingLink,
+    meetingLink: link.url,
+    linkKind: link.kind,
     cancelledBy: row.cancelledBy,
     cancelledAt: row.cancelledAt,
     bookedAt: row.bookedAt,
@@ -399,6 +405,7 @@ export async function getMentorSessions(mentorUserId: string): Promise<{
     smeUserId: mentorSessions.smeUserId,
     status: mentorSessions.status,
     meetingLink: mentorSessions.meetingLink,
+    videoProvider: mentorSessions.videoProvider,
     cancelledBy: mentorSessions.cancelledBy,
     cancelledAt: mentorSessions.cancelledAt,
     bookedAt: mentorSessions.bookedAt,

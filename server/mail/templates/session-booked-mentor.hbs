@@ -4,6 +4,6 @@
   {{#> info}}
     {{> inforow label="Session date & time" value=sessionDate}}
   {{/info}}
-  {{#if meetingLink}}{{> button href=meetingLink label="Join session"}}{{/if}}
+  {{#if meetingLink}}{{> button href=meetingLink label="Join session"}}{{#if platform}}{{> small text=(concat "The session is in " brand.name ", in your browser: no Zoom app needed. Sign in to join. The room opens 15 minutes before the start.")}}{{/if}}{{/if}}
   {{#> small}}Need to cancel? Log in to your {{> link href=(concat siteUrl "/mentor/dashboard/sessions") text=(concat brand.name " mentor dashboard")}} to manage your sessions.{{/small}}
 {{/layout}}

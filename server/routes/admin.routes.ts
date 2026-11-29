@@ -12,6 +12,8 @@ import * as analyticsController from "../controllers/admin.analytics.controller"
 import * as announcementsController from "../controllers/announcements.controller";
 import * as organisationsController from "../controllers/organisations.controller";
 import { ORGANISATION_TYPES } from "../services/organisations.service";
+import { listAdminMentorSessions } from "../services/admin.mentorSessions.service";
+import { getRecordingSetting, setRecordingSetting } from "../services/platformSettings.service";
 import { isHttpUrl } from "../utils/httpUrl";
 
 const router: IRouter = Router();
@@ -247,5 +249,38 @@ router.get("/organisations/:id/partners", organisationsController.partners);
 router.post("/organisations/:id/partners", validate(invitePartnerDto), organisationsController.invitePartner);
 router.delete("/organisations/:id/partners/:userId", organisationsController.removePartner);
 router.delete("/organisations/:id/invites/:inviteId", organisationsController.cancelInvite);
+
+// ---------------------------------------------------------------------------
+// Mentor sessions and in-platform calls (Zoom Video SDK)
+// ---------------------------------------------------------------------------
+
+/** GET /api/admin/mentor-sessions — upcoming and recent sessions: how each is held, call status, who joined. */
+router.get("/mentor-sessions", async (_req, res, next) => {
+  try {
+    res.json({ success: true, data: await listAdminMentorSessions() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** GET /api/admin/video-settings — "Record video sessions" (default off) and whether the server can record. */
+router.get("/video-settings", async (_req, res, next) => {
+  try {
+    res.json({ success: true, data: { recording: await getRecordingSetting() } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** PUT /api/admin/video-settings — switch recording on or off for new calls (audited, before and after). */
+router.put("/video-settings", validate(z.object({ recording: z.boolean() }).strict()), async (req, res, next) => {
+  try {
+    const { recording } = req.body as { recording: boolean };
+    const data = await setRecordingSetting(recording, req.user!, { method: req.method, path: req.originalUrl.split("?")[0]!, ip: req.ip ?? null });
+    res.json({ success: true, data: { recording: data } });
+  } catch (err) {
+    next(err);
+  }
+});
 
 export default router;

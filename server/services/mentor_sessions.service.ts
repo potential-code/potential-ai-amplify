@@ -7,6 +7,9 @@ import { sendMail } from "../mail/mailer";
 import { logger } from "../config/logger";
 import { notify, whenLabel } from "./notifications.service";
 import { checkBadgesSoon } from "./achievements.service";
+import { sessionLinkFor, type SessionLink } from "./sessionLinks";
+import { sessionBookingProvider } from "./video/config";
+import { storedTopicFor } from "./videoSession.service";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -44,6 +47,7 @@ interface SmeSessionRow {
   smeUserId: string;
   status: string;
   meetingLink: string | null;
+  videoProvider: string | null;
   cancelledBy: string | null;
   cancelledAt: Date | null;
   bookedAt: Date;
@@ -60,16 +64,20 @@ interface SmeSessionRow {
 export interface SmeSessionWithDetails {
   id: string;
   status: string;
+  /** Where to join: the call page in AI Amplify (linkKind "platform", same tab) or the mentor's own link. */
   meetingLink: string | null;
+  linkKind: SessionLink["kind"];
   slot: { startsAt: Date; endsAt: Date };
   mentorUser: { fullName: string; email: string; avatarUrl: string | null };
 }
 
 function toSmeSessionWithDetails(row: SmeSessionRow): SmeSessionWithDetails {
+  const link = sessionLinkFor(row);
   return {
     id: row.id,
     status: row.status,
-    meetingLink: row.meetingLink,
+    meetingLink: link.url,
+    linkKind: link.kind,
     slot: { startsAt: row.startsAt, endsAt: row.endsAt },
     mentorUser: { fullName: row.mentorName, email: row.mentorEmail, avatarUrl: row.mentorAvatarUrl },
   };
@@ -99,11 +107,15 @@ export async function bookSession(
   smeUserId: string,
   slotId: string,
 ): Promise<{
-  session: typeof mentorSessions.$inferSelect;
+  session: typeof mentorSessions.$inferSelect & { linkKind: SessionLink["kind"] };
   slot: typeof mentorAvailabilitySlots.$inferSelect;
   mentorName: string;
   smeName: string;
 }> {
+  // How the session is held, fixed now (VIDEO_PROVIDER, services/video/config.ts):
+  // in AI Amplify (Zoom Video SDK, the call page) or on the mentor's own link.
+  const provider = sessionBookingProvider();
+
   // --- All reads and writes happen inside the transaction to prevent race
   //     conditions where two concurrent requests both see isAvailable=true
   //     before either commits (double-booking). By re-fetching the slot under
@@ -185,13 +197,22 @@ export async function bookSession(
         // mentor_user_id from raw SQL is snake_case
         mentorUserId: txSlot.mentor_user_id,
         smeUserId,
+        // Kept as the fallback even for in-platform sessions.
         meetingLink: txMentor.meetingLink ?? null,
+        videoProvider: provider,
         // status defaults to "confirmed" in the schema
       })
       .returning();
 
     if (!inserted) {
       throw new AppError("Failed to create session", 500, "INSERT_FAILED");
+    }
+
+    // The Video SDK session name, stored now so webhooks can match it.
+    const topic = provider === "videosdk" ? storedTopicFor("session", inserted.id) : null;
+    if (topic) {
+      await tx.update(mentorSessions).set({ videoSessionName: topic }).where(eq(mentorSessions.id, inserted.id));
+      inserted.videoSessionName = topic;
     }
 
     // Use Drizzle's typed update (not raw SQL) — txSlot.id is the row UUID
@@ -231,6 +252,10 @@ export async function bookSession(
     dedupeKey: `session:${session.id}:booked`,
   });
 
+  // Both people get the same link: the call page (in AI Amplify) or the mentor's own.
+  const link = sessionLinkFor(session);
+  const platform = link.kind === "platform";
+
   // --- 8. Fire-and-forget confirmation emails ----------------------------------
   // Run entirely in background — any failure here must never affect the 201
   // response because the booking transaction already committed.
@@ -241,7 +266,8 @@ export async function bookSession(
       const emailContext = {
         mentorName: mentor.fullName,
         smeName: sme.fullName,
-        meetingLink: mentor.meetingLink ?? null,
+        meetingLink: link.url,
+        platform,
       };
       await Promise.all([
         sendMail({
@@ -265,7 +291,7 @@ export async function bookSession(
 
   // --- 9. Return ---------------------------------------------------------------
   return {
-    session,
+    session: { ...session, meetingLink: link.url, linkKind: link.kind },
     slot,
     mentorName: mentor.fullName,
     smeName: sme.fullName,
@@ -484,8 +510,9 @@ export async function completeSession(
  * Returns all sessions for an SME user split into upcoming and past buckets,
  * enriched with slot timing and mentor user details.
  *
- * Upcoming: status = 'confirmed' AND slot.startsAt > now — sorted ASC.
- * Past:     status is 'cancelled' or 'completed', or slot.startsAt <= now — sorted DESC.
+ * Upcoming: status = 'confirmed' AND slot.endsAt > now — sorted ASC (a call
+ *           in progress stays here, so it can still be joined).
+ * Past:     status is 'cancelled' or 'completed', or slot.endsAt <= now — sorted DESC.
  *
  * @param smeUserId - UUID of the authenticated SME user
  * @returns `{ upcoming: SmeSessionWithDetails[], past: SmeSessionWithDetails[] }`
@@ -504,6 +531,7 @@ export async function getSmeSessions(smeUserId: string): Promise<{
     smeUserId: mentorSessions.smeUserId,
     status: mentorSessions.status,
     meetingLink: mentorSessions.meetingLink,
+    videoProvider: mentorSessions.videoProvider,
     cancelledBy: mentorSessions.cancelledBy,
     cancelledAt: mentorSessions.cancelledAt,
     bookedAt: mentorSessions.bookedAt,
@@ -517,7 +545,7 @@ export async function getSmeSessions(smeUserId: string): Promise<{
   } as const;
 
   const [upcomingRows, pastRows] = await Promise.all([
-    // Upcoming: confirmed sessions that haven't started yet
+    // Upcoming: confirmed sessions that haven't ended yet (a call in progress can still be joined)
     db
       .select(sessionFields)
       .from(mentorSessions)
@@ -530,12 +558,12 @@ export async function getSmeSessions(smeUserId: string): Promise<{
         and(
           eq(mentorSessions.smeUserId, smeUserId),
           eq(mentorSessions.status, "confirmed"),
-          gt(mentorAvailabilitySlots.startsAt, now),
+          gt(mentorAvailabilitySlots.endsAt, now),
         ),
       )
       .orderBy(mentorAvailabilitySlots.startsAt),
 
-    // Past: cancelled, completed, or slot time already passed
+    // Past: cancelled, completed, or the slot has ended
     db
       .select(sessionFields)
       .from(mentorSessions)
@@ -550,7 +578,7 @@ export async function getSmeSessions(smeUserId: string): Promise<{
           or(
             eq(mentorSessions.status, "cancelled"),
             eq(mentorSessions.status, "completed"),
-            lte(mentorAvailabilitySlots.startsAt, now),
+            lte(mentorAvailabilitySlots.endsAt, now),
           ),
         ),
       )

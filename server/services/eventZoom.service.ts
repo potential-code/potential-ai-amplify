@@ -2,6 +2,10 @@ import { and, eq, gt, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "../db";
 import { eventAttendance, eventRsvps, liveEvents, users, type EventRsvp, type LiveEvent } from "../db/schema";
 import { zoom, ZoomError, zoomErrorSummary, type ZoomSession } from "./zoom";
+import { eventProviderOf } from "./video/config";
+
+/** A Zoom-format event held as a Zoom meeting (not in AI Amplify with the Video SDK). */
+const onMeetings = (e: Pick<LiveEvent, "format" | "videoProvider">) => eventProviderOf(e) === "meetings";
 
 /**
  * Keeping AI Amplify's Zoom events and Zoom in step (after SAMA): the meeting for
@@ -39,7 +43,9 @@ export async function syncEventMeeting(eventId: string): Promise<void> {
   const [event] = await db.select().from(liveEvents).where(eq(liveEvents.id, eventId));
   if (!event) return;
 
-  if (event.format !== "zoom") {
+  // Not a Zoom meeting (another format, or in AI Amplify with the Video SDK):
+  // remove a meeting it had, and every booking's Zoom link.
+  if (!onMeetings(event)) {
     if (event.zoomMeetingId) {
       try {
         await zoom?.deleteMeeting(event.zoomMeetingId);
@@ -112,7 +118,7 @@ export async function syncRegistrant(rsvpId: string): Promise<EventRsvp | null> 
     .where(eq(eventRsvps.id, rsvpId));
   if (!row) return null;
   const { rsvp, event } = row;
-  if (event.format !== "zoom" || rsvp.zoomStatus === "active") return rsvp;
+  if (!onMeetings(event) || rsvp.zoomStatus === "active") return rsvp;
 
   // Waiting for the meeting itself; registerPending runs once it exists.
   if (!event.zoomMeetingId || event.zoomStatus !== "active") {
@@ -166,13 +172,16 @@ export async function hostStartUrl(event: LiveEvent): Promise<string> {
   return zoom.getStartUrl(event.zoomMeetingId);
 }
 
+/** Zoom events held as meetings (null = before 0043 = meetings). */
+const notVideoSdk = sql`coalesce(${liveEvents.videoProvider}, 'meetings') <> 'videosdk'`;
+
 /** The sweep: upcoming Zoom events or bookings that didn't sync, tried again. */
 export async function reconcileZoom(): Promise<{ meetings: number; registrants: number }> {
   if (!zoom) return { meetings: 0, registrants: 0 };
   const events = await db
     .select({ id: liveEvents.id })
     .from(liveEvents)
-    .where(and(eq(liveEvents.format, "zoom"), gt(liveEvents.endsAt, new Date()), inArray(liveEvents.zoomStatus, ["not_required", "pending", "failed"])))
+    .where(and(eq(liveEvents.format, "zoom"), notVideoSdk, gt(liveEvents.endsAt, new Date()), inArray(liveEvents.zoomStatus, ["not_required", "pending", "failed"])))
     .limit(25);
   for (const e of events) await syncEventMeeting(e.id);
 
@@ -183,6 +192,7 @@ export async function reconcileZoom(): Promise<{ meetings: number; registrants: 
     .where(
       and(
         eq(liveEvents.format, "zoom"),
+        notVideoSdk,
         eq(liveEvents.zoomStatus, "active"),
         gt(liveEvents.endsAt, new Date()),
         inArray(eventRsvps.zoomStatus, ["not_required", "pending", "failed"]),

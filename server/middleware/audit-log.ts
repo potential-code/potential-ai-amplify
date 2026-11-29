@@ -175,6 +175,36 @@ function record(row: InsertAdminAuditLogRow): void {
   pending.add(write);
 }
 
+/**
+ * An audited event that isn't an admin's mutating request (a video join
+ * token, a support join, a settings change), written to the same log.
+ */
+export function recordAuditEvent(e: {
+  actorUserId: string | null;
+  actorKind: "session" | "operator_key";
+  keyLabel?: string | null;
+  method: string;
+  path: string;
+  statusCode: number;
+  event: string;
+  targetIds?: Record<string, string>;
+  ip?: string | null;
+  /** Extra facts for the row. Never contact data or secrets. */
+  details?: Record<string, unknown>;
+}): void {
+  record({
+    actorUserId: e.actorUserId,
+    actorKind: e.actorKind,
+    keyLabel: e.keyLabel ?? null,
+    method: e.method,
+    path: e.path,
+    statusCode: e.statusCode,
+    targetIds: e.targetIds ?? null,
+    requestSummary: { ...(e.details ?? {}), event: e.event },
+    ip: e.ip ?? null,
+  });
+}
+
 const isExport = (path: string, res: Response): boolean =>
   /\/exports?(\/|$)/i.test(path) || /attachment/i.test(String(res.getHeader("content-disposition") ?? ""));
 

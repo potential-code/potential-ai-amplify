@@ -3,6 +3,7 @@ import {
   uuid,
   text,
   timestamp,
+  boolean,
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -33,6 +34,21 @@ export const mentorSessions = pgTable(
     cancelledAt: timestamp("cancelled_at"),
     // Private notes the mentor keeps about this session (never shown to the SME).
     mentorNotes: text("mentor_notes"),
+    // --- Video (services/videoSession.service.ts) ---------------------------
+    /**
+     * How this session is held, fixed when it is booked: videosdk (in AI Amplify,
+     * Zoom Video SDK) | link (the mentor's own meeting link). Null on
+     * sessions booked before 0043: the mentor's link
+     * (services/video/config.ts sessionProviderOf).
+     */
+    videoProvider: text("video_provider"),
+    /** The Video SDK session name (JWT tpc), written when it is booked or the first token is issued. Matches webhooks. */
+    videoSessionName: text("video_session_name"),
+    /** From the Video SDK webhooks: when the in-platform call started and ended. */
+    videoStartedAt: timestamp("video_started_at", { withTimezone: true }),
+    videoEndedAt: timestamp("video_ended_at", { withTimezone: true }),
+    /** Whether this call is recorded, fixed when its first join token is issued (the admin setting then). Null: not started. */
+    videoRecording: boolean("video_recording"),
     bookedAt: timestamp("booked_at").notNull().default(sql`now()`),
     createdAt: timestamp("created_at").notNull().default(sql`now()`),
     updatedAt: timestamp("updated_at").notNull().default(sql`now()`),
@@ -47,6 +63,7 @@ export const mentorSessions = pgTable(
     uniqueIndex("mentor_sessions_slot_active_idx")
       .on(table.slotId)
       .where(sql`${table.status} != 'cancelled'`),
+    uniqueIndex("mentor_sessions_video_session_name_idx").on(table.videoSessionName).where(sql`${table.videoSessionName} is not null`),
   ]
 );
 

@@ -12,6 +12,7 @@ import { basicAuthGate } from "./middleware/basic-auth";
 import { errorHandler } from "./middleware/error-handler";
 import { auditAdminActions } from "./middleware/audit-log";
 import zoomWebhookRouter from "./routes/zoomWebhook.routes";
+import videoWebhookRouter from "./routes/videoWebhook.routes";
 import { perIp, MINUTE } from "./middleware/limits";
 import { originCheck } from "./middleware/originCheck";
 
@@ -89,6 +90,8 @@ app.all("/api/auth/*splat", toNodeHandler(auth));
 
 // Zoom signs the raw body, so its webhook is mounted before the JSON parser.
 app.use("/api/webhooks/zoom", zoomWebhookRouter);
+// The Video SDK's own webhooks (a different Zoom app, its own secret token).
+app.use("/api/webhooks/zoom-videosdk", videoWebhookRouter);
 
 // State-changing API calls must come from the site itself (Origin/Referer),
 // checked before the body is read. Better Auth and the Zoom webhook above are

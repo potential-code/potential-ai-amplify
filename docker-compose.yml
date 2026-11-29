@@ -60,6 +60,18 @@ services:
       ZOOM_CLIENT_SECRET: ${ZOOM_CLIENT_SECRET:-}
       ZOOM_HOST_USER_ID: ${ZOOM_HOST_USER_ID:-}
       ZOOM_WEBHOOK_SECRET_TOKEN: ${ZOOM_WEBHOOK_SECRET_TOKEN:-}
+      # Calls in AI Amplify (Zoom Video SDK app, not the Meetings app). videosdk | meetings | link;
+      # unset = videosdk when the SDK key and secret are set, else link (the mentor's own link;
+      # live events on Zoom stay Zoom meetings).
+      VIDEO_PROVIDER: ${VIDEO_PROVIDER:-}
+      ZOOM_VIDEO_SDK_KEY: ${ZOOM_VIDEO_SDK_KEY:-}
+      ZOOM_VIDEO_SDK_SECRET: ${ZOOM_VIDEO_SDK_SECRET:-}
+      ZOOM_VIDEO_SDK_WEBHOOK_SECRET_TOKEN: ${ZOOM_VIDEO_SDK_WEBHOOK_SECRET_TOKEN:-}
+      # Only needed for recording (Admin → Mentor sessions → Record video sessions, off).
+      ZOOM_VIDEO_SDK_API_KEY: ${ZOOM_VIDEO_SDK_API_KEY:-}
+      ZOOM_VIDEO_SDK_API_SECRET: ${ZOOM_VIDEO_SDK_API_SECRET:-}
+      # "true" lets admins join a mentor session as visible, audited support.
+      VIDEO_SUPPORT_JOIN: ${VIDEO_SUPPORT_JOIN:-}
       NEXT_PUBLIC_AI_BACKEND_URL: ${NEXT_PUBLIC_AI_BACKEND_URL}
       # Human mentors and booking. Off until real mentors can sign in and set
       # times; the same value is passed to the site build below.

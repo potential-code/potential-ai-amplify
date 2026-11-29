@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, pgEnum, integer, index, uniqueIndex } from 'drizzle-orm/pg-core'
+import { pgTable, uuid, text, timestamp, pgEnum, integer, boolean, index, uniqueIndex } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 import { users } from './users'
 
@@ -59,11 +59,27 @@ export const liveEvents = pgTable('live_events', {
   /** When attendance was read back from Zoom's report. */
   attendanceSyncedAt: timestamp('attendance_synced_at', { withTimezone: true }),
 
+  // Video (format 'zoom'): which Zoom product holds it, fixed when the event
+  // becomes a Zoom event. videosdk = in AI Amplify (Zoom Video SDK, no Zoom app);
+  // meetings = a Zoom meeting with registrant links (large webinars). Null on
+  // events made before 0043: meetings.
+  videoProvider: text('video_provider'),
+  /** The Video SDK session name (JWT tpc), written when the event is made or the first token is issued. Matches webhooks. */
+  videoSessionName: text('video_session_name'),
+  /** From the Video SDK webhooks: when the in-platform call started and ended. */
+  videoStartedAt: timestamp('video_started_at', { withTimezone: true }),
+  videoEndedAt: timestamp('video_ended_at', { withTimezone: true }),
+  /** Whether this call is recorded, fixed when its first join token is issued (the admin setting then). Null: not started. */
+  videoRecording: boolean('video_recording'),
+
   /** FK to the admin user who created this event; nulled on user deletion. */
   createdBy:     uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   createdAt:     timestamp('created_at').notNull().default(sql`now()`),
   updatedAt:     timestamp('updated_at').notNull().default(sql`now()`),
-}, (t) => [index('live_events_starts_at_idx').on(t.startsAt)])
+}, (t) => [
+  index('live_events_starts_at_idx').on(t.startsAt),
+  uniqueIndex('live_events_video_session_name_idx').on(t.videoSessionName).where(sql`${t.videoSessionName} is not null`),
+])
 
 /** A learner's booking. For Zoom events it carries her personal Zoom link. */
 export const eventRsvps = pgTable('event_rsvps', {

@@ -39,3 +39,5 @@ export * from "./aiDashboards";
 export * from "./examinerAttempts";
 export * from "./crmOutbox";
 export * from "./adminAuditLog";
+export * from "./videoAttendance";
+export * from "./platformSettings";

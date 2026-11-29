@@ -39,7 +39,11 @@ const mine = async (token: string, id: string) =>
   (await api<{ data: View[] }>('GET', '/api/live-events/mine', { token })).body.data.find((e) => e.id === id)!
 const create = (body: object) => api<{ data: Admin }>('POST', '/api/live-events', { token: adminToken, body })
 
+const savedProvider = process.env['VIDEO_PROVIDER']
+
 beforeAll(async () => {
+  // Zoom events here are Zoom meetings (in-platform events: video-sdk.test.ts).
+  process.env['VIDEO_PROVIDER'] = 'meetings'
   // Booking, reminder and change notices to learners, as they work once learner
   // messages are switched on (notifications.test.ts covers the default: off).
   process.env['LEARNER_NOTIFICATIONS_ENABLED'] = 'true'
@@ -58,6 +62,8 @@ afterAll(async () => {
   await db.delete(liveEvents).where(like(liveEvents.title, 'UAT event%'))
   await cleanupFixtureUsers()
   await stopTestServer()
+  if (savedProvider === undefined) delete process.env['VIDEO_PROVIDER']
+  else process.env['VIDEO_PROVIDER'] = savedProvider
 })
 
 describe('creating events', () => {
