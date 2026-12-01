@@ -8,7 +8,7 @@ import { htmlToMarkdown } from '../services/tutor.service'
  * gets the file to play instead.
  */
 const LESSON = `<audio controls>
-  <source src="https://educate.potential.com/wp-content/uploads/2023/09/Introduction-to-AI.mp3" type="audio/mp3">
+  <source src="https://potentialcourses.com/uploads/educate/2023/09/Introduction-to-AI.mp3" type="audio/mp3">
   Your browser does not support the audio element.
 </audio>
 
@@ -23,7 +23,7 @@ describe('lesson narration', () => {
   })
 
   it('lists the narration file to play, each once', () => {
-    expect(lessonAudio(LESSON)).toEqual(['https://educate.potential.com/wp-content/uploads/2023/09/Introduction-to-AI.mp3'])
+    expect(lessonAudio(LESSON)).toEqual(['https://potentialcourses.com/uploads/educate/2023/09/Introduction-to-AI.mp3'])
     expect(lessonAudio('<audio src="https://a.example/x.mp3" controls></audio><AUDIO><source src=\'https://a.example/x.mp3\'></AUDIO>')).toEqual(['https://a.example/x.mp3'])
   })
 
